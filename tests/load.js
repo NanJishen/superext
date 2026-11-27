@@ -1,0 +1,16 @@
+// 扩展脚本是浏览器里的全局脚本（没有 import / export）。这里把 shared.js、schema.js 和 proxy-core.js 拼起来，
+// 用 new Function 在当前环境里执行，再把要测试的函数取出来。这些文件里的 chrome.* 只在函数体内，加载时不会被调用。
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const src = ['shared/shared.js', 'shared/schema.js', 'shared/proxy-core.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+
+const names = [
+  'xlOrigins', 'xlProxyCfg', 'xlIp4', 'xlSuffixHit', 'xlInRanges', 'xlRoute', 'xlAscii', 'xlCidr', 'xlMergeRanges',
+  'xlParseServers', 'xlParseRules', 'xlParseGeoList', 'xlProxyFixed', 'xlProxyCompile', 'xlNormHost',
+  'xlProxyLookup', 'xlProxyOrigins', 'xlGeoUrl', 'xlGeoSources', 'XL_PROXY_SOURCES', 'XL_PROXY_DEFAULT',
+  'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'xlTrCss', 'xlTranslateCfg', 'xlIsTargetText', 'xlDecode', 'xlClock',
+];
+
+module.exports = new Function(`${src}\nreturn { ${names.join(', ')} };`)();

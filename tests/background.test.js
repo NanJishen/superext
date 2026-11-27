@@ -1,0 +1,231 @@
+// 后台脚本：加载、消息路由（谁能调用哪些指令）、闹钟的调度和到点处理
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBackground } = require('./mock.js');
+const X = require('./load.js');
+
+const OWN = 'chrome-extension://testid/popup/popup.html';
+const WEB = 'https://evil.example/page';
+const sleep = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const hours = (n) => Date.now() + n * 36e5;
+
+test('后台脚本能完整加载并注册消息监听', () => {
+  const b = loadBackground();
+  assert.equal(typeof b.listeners.message, 'function');
+  assert.ok(b.listeners.alarm.length >= 2, '代理和闹钟模块各注册了 onAlarm');
+});
+
+test('路由：只允许扩展自己的页面调用的指令，网页来源一律忽略', async () => {
+  const b = loadBackground();
+  const own = [
+    { type: X.XL_MSG.PROBE_GET, tabId: 1 },
+    { type: X.XL_MSG.PROBE_SET, on: false },
+    { type: X.XL_MSG.PROXY_APPLY },
+    { type: X.XL_MSG.TRANSLATE_TEST, cfg: {} },
+    { type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: 0 },
+    { type: X.XL_MSG.ALARM_DEL, id: 'x' },
+    { type: X.XL_MSG.ALARM_SNOOZE, minutes: 5 },
+  ];
+  for (const m of own) {
+    assert.equal(await b.send(m, WEB), undefined, `网页不能调用 ${m.type}`);
+    assert.notEqual(await b.send(m, OWN), undefined, `扩展页面应该能调用 ${m.type}`);
+  }
+  assert.equal((await b.store.local.get('alarmList')).alarmList.length, 2, '网页发来的添加请求没有生效（扩展页面添加 1 个 + 稍后提醒 1 个）');
+});
+
+test('路由：未知类型、空消息、原型链上的名字都被忽略', async () => {
+  const b = loadBackground();
+  for (const m of [null, undefined, {}, { type: 'nope' }, { type: '__proto__' }, { type: 'constructor' }, { type: 'toString' }]) {
+    assert.equal(await b.send(m, OWN), undefined, JSON.stringify(m));
+  }
+});
+
+test('路由：右键前选区状态 → 隐藏 / 显示「翻译此页」', async () => {
+  const b = loadBackground();
+  await b.send({ type: X.XL_MSG.CTX, sel: true }, WEB);
+  await b.send({ type: X.XL_MSG.CTX, sel: false }, WEB);
+  assert.deepEqual(b.log.menuUpdates, [['xl-translate', { visible: false }], ['xl-translate', { visible: true }]]);
+});
+
+test('路由：翻译目标语言、检测记录', async () => {
+  const b = loadBackground();
+  assert.deepEqual(await b.send({ type: X.XL_MSG.TRANSLATE_INFO }, WEB), { target: 'zh-CN' });
+  assert.deepEqual(await b.send({ type: X.XL_MSG.PROBE_GET, tabId: 7 }, OWN), { on: false, rec: null });
+});
+
+test('路由：翻译指令的参数校验（不是数组的 texts 被拒绝）', async () => {
+  const b = loadBackground();
+  const r = await b.send({ type: X.XL_MSG.TRANSLATE, texts: 'oops' }, WEB);
+  assert.equal(r.ok, false);
+});
+
+/* ---------- 闹钟 ---------- */
+const list = (b) => b.store.local.get('alarmList').then((r) => r.alarmList || []);
+
+test('闹钟：添加会写入列表并挂上一个定时器；校验过期时间、非法循环、数量上限', async () => {
+  const b = loadBackground();
+  const t = hours(1);
+  const r = await b.send({ type: X.XL_MSG.ALARM_ADD, time: t, repeat: 0, label: '  开会  ' }, OWN);
+  assert.equal(r.ok, true);
+  assert.deepEqual((await list(b)).map((a) => [a.time, a.repeat, a.label]), [[t, 0, '开会']]);
+  assert.equal(b.alarms.size, 1);
+  assert.equal([...b.alarms.values()][0], t);
+
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_ADD, time: Date.now() - 1000, repeat: 0 }, OWN)).error, /过去/);
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: -1 }, OWN)).error, /无效/);
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: 1.5 }, OWN)).error, /无效/);
+
+  await b.store.local.set({ alarmList: Array.from({ length: 50 }, (_, i) => ({ id: 'i' + i, time: hours(9), repeat: 0, label: '' })) });
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(2), repeat: 0 }, OWN)).error, /最多/);
+});
+
+test('闹钟：到点提醒（通知 + 弹窗），一次性闹钟随后被移除', async () => {
+  const b = loadBackground();
+  await b.store.local.set({ alarmList: [{ id: 'a', time: Date.now() - 500, repeat: 0, label: '喝水' }] });
+  b.fire('alarm', { name: 'al:a' });
+  await sleep(20);
+  assert.equal(b.log.notifications.length, 1);
+  assert.equal(b.log.notifications[0].title, '喝水');
+  assert.equal(b.log.notifications[0].requireInteraction, true);
+  assert.equal(b.log.windows.length, 1);
+  assert.match(b.log.windows[0].url, /^chrome-extension:\/\/testid\/pages\/alarm\.html\?/);
+  const q = new URLSearchParams(b.log.windows[0].url.split('?')[1]);
+  assert.equal(q.get('label'), '喝水');
+  assert.ok(q.get('nid'), '通知编号会传给提示窗口，用来一起关掉系统通知');
+  assert.deepEqual(await list(b), []);
+  assert.equal(b.alarms.size, 0);
+});
+
+test('闹钟：循环闹钟错过多个周期只提醒一次，下次在未来且节奏不变', async () => {
+  const b = loadBackground();
+  const step = 2 * 36e5;
+  const t0 = Date.now() - 3.5 * step;
+  await b.store.local.set({ alarmList: [{ id: 'r', time: t0, repeat: 2, label: '循环' }] });
+  b.fire('alarm', { name: 'al:r' });
+  await sleep(20);
+  assert.equal(b.log.notifications.length, 1);
+  assert.match(b.log.notifications[0].message, /已错过/);
+  const [a] = await list(b);
+  assert.ok(a.time > Date.now() && a.time - Date.now() <= step);
+  assert.equal((a.time - t0) % step, 0);
+  assert.equal(b.alarms.get('al:r'), a.time);
+});
+
+test('闹钟：未到点的不处理；启动时补发已过期的并重建定时器', async () => {
+  const b = loadBackground();
+  await b.store.local.set({ alarmList: [{ id: 'f', time: hours(3), repeat: 0, label: '' }, { id: 'p', time: Date.now() - 600000, repeat: 0, label: '过期' }] });
+  b.fire('startup');
+  await sleep(30);
+  assert.equal(b.log.notifications.length, 1);
+  assert.equal(b.log.notifications[0].title, '过期');
+  assert.deepEqual((await list(b)).map((a) => a.id), ['f']);
+  assert.deepEqual([...b.alarms.keys()], ['al:f']);
+});
+
+test('闹钟：删除、稍后提醒', async () => {
+  const b = loadBackground();
+  const { id } = await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: 0 }, OWN);
+  await b.send({ type: X.XL_MSG.ALARM_SNOOZE, label: 'z', minutes: 10 }, OWN);
+  const l = await list(b);
+  assert.equal(l.length, 2);
+  const z = l.find((a) => a.label === 'z');
+  assert.ok(Math.abs(z.time - (Date.now() + 10 * 6e4)) < 5000);
+  await b.send({ type: X.XL_MSG.ALARM_DEL, id }, OWN);
+  assert.deepEqual((await list(b)).map((a) => a.label), ['z']);
+  assert.equal(b.alarms.size, 1);
+});
+
+test('闹钟：修改时间（保留备注和循环），过期时间和不存在的 id 被拒绝', async () => {
+  const b = loadBackground();
+  const { id } = await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: 5, label: '会议' }, OWN);
+  const t = hours(3);
+  assert.equal((await b.send({ type: X.XL_MSG.ALARM_EDIT, id, time: t }, OWN)).ok, true);
+  assert.deepEqual((await list(b)).map((a) => [a.time, a.repeat, a.label]), [[t, 5, '会议']]);
+  assert.equal(b.alarms.get('al:' + id), t);
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_EDIT, id, time: Date.now() - 1000 }, OWN)).error, /过去/);
+  assert.match((await b.send({ type: X.XL_MSG.ALARM_EDIT, id: 'nope', time: hours(2) }, OWN)).error, /不存在/);
+});
+
+test('闹钟：总开关关闭后清掉定时器、不再提醒；重新打开不补发错过的', async () => {
+  const b = loadBackground();
+  const { id } = await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(1), repeat: 0 }, OWN);
+  await b.send({ type: X.XL_MSG.ALARM_ADD, time: hours(2), repeat: 0 }, OWN);
+  assert.equal(b.alarms.size, 2);
+  await b.send({ type: X.XL_MSG.ALARM_SWITCH, on: false }, OWN);
+  assert.equal((await b.store.local.get('alarmOn')).alarmOn, false);
+  assert.equal(b.alarms.size, 0);
+  assert.equal((await list(b)).length, 2, '关闭时列表保留');
+
+  // 关闭期间：启动流程不提醒，过期的一次性闹钟静默丢弃
+  await b.store.local.set({ alarmList: [{ id: 'p', time: Date.now() - 600000, repeat: 0, label: '过期' }, { id: 'f', time: hours(3), repeat: 0, label: '' }] });
+  b.fire('startup');
+  await sleep(30);
+  assert.equal(b.log.notifications.length, 0);
+  assert.deepEqual((await list(b)).map((a) => a.id), ['f']);
+  assert.equal(b.alarms.size, 0);
+
+  // 关闭时仍可添加和修改，只是不挂定时器
+  await b.send({ type: X.XL_MSG.ALARM_EDIT, id: 'f', time: hours(4) }, OWN);
+  assert.equal(b.alarms.size, 0);
+
+  await b.send({ type: X.XL_MSG.ALARM_SWITCH, on: true }, OWN);
+  assert.deepEqual([...b.alarms.keys()], ['al:f']);
+  assert.equal(b.log.notifications.length, 0);
+  void id;
+});
+
+test('闹钟：「每天」按日历日计算，跨夏令时仍是当地同一个钟点；其他间隔按固定小时数', () => {
+  const b = loadBackground();
+  const oldTz = process.env.TZ;
+  process.env.TZ = 'Europe/Amsterdam';
+  try {
+    const at = (y, mo, d, h, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime();
+    const daily = { id: 'd', time: at(2027, 3, 27, 8), repeat: 24, label: '' };
+    // 3 月 28 日 02:00 → 03:00 切夏令时：第二天仍是 08:00（固定加 24 小时会变成 09:00）
+    assert.equal(b.ctx.alNext(daily, at(2027, 3, 27, 8)), at(2027, 3, 28, 8));
+    // 10 月 31 日切回冬令时同理
+    assert.equal(b.ctx.alNext({ ...daily, time: at(2027, 10, 30, 8) }, at(2027, 10, 30, 8)), at(2027, 10, 31, 8));
+    // 错过了好几天：直接跳到下一个未来的 08:00，中间跨过切换日
+    assert.equal(b.ctx.alNext(daily, at(2027, 4, 2, 9)), at(2027, 4, 3, 8));
+    // 02:30 落在被跳过的时段里：当天顺延，但之后仍回到 02:30（wall 记着原来的钟点）
+    const night = { id: 'n', time: at(2027, 3, 27, 2, 30), repeat: 24, wall: 150, label: '' };
+    assert.equal(b.ctx.alNext(night, at(2027, 3, 27, 3)), at(2027, 3, 28, 3, 30));
+    assert.equal(b.ctx.alNext({ ...night, time: at(2027, 3, 28, 3, 30) }, at(2027, 3, 28, 4)), at(2027, 3, 29, 2, 30));
+    // 每 5 小时：固定间隔，不受影响
+    assert.equal(b.ctx.alNext({ id: 'h', time: at(2027, 3, 27, 8), repeat: 5, label: '' }, at(2027, 3, 27, 8)), at(2027, 3, 27, 13));
+    // 不循环
+    assert.equal(b.ctx.alNext({ id: 'x', time: 1, repeat: 0, label: '' }, 5), 0);
+  } finally {
+    if (oldTz === undefined) delete process.env.TZ;
+    else process.env.TZ = oldTz;
+  }
+});
+
+test('钟点显示：午夜是 00:xx，固定两位 ASCII 数字', () => {
+  const X2 = require('./load.js');
+  assert.equal(X2.xlClock(new Date(2027, 0, 1, 0, 5).getTime()), '00:05');
+  assert.equal(X2.xlClock(new Date(2027, 0, 1, 9, 7).getTime()), '09:07');
+  assert.equal(X2.xlClock(new Date(2027, 0, 1, 23, 59).getTime()), '23:59');
+});
+
+/* ---------- 翻译服务 ---------- */
+test('翻译：批量接口支持情况写入 storage.session', async () => {
+  const b = loadBackground();
+  await b.store.local.set({ mtransCfg: { url: 'https://t.example/translate', from: 'auto', target: 'zh-CN' } });
+  b.chrome.permissions = { contains: async () => true };
+  let calls = [];
+  b.ctx.fetch = async (url, init) => {
+    calls.push(url);
+    const body = JSON.parse(init.body);
+    if (url.endsWith('/batch')) return { ok: true, status: 200, text: async () => JSON.stringify({ results: body.texts.map((t) => '译:' + t) }) };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ result: '译:' + body.text }) };
+  };
+  const r = await b.send({ type: X.XL_MSG.TRANSLATE, texts: ['a', 'b'] }, 'https://example.com/');
+  assert.deepEqual(r.translations, ['译:a', '译:b']);
+  assert.ok(calls[0].endsWith('/translate/batch'));
+  assert.deepEqual((await b.store.session.get('batchState')).batchState, { 'https://t.example/translate': true });
+  // 再翻译同样的内容：命中内存缓存，不再请求
+  calls = [];
+  await b.send({ type: X.XL_MSG.TRANSLATE, texts: ['a', 'b'] }, 'https://example.com/');
+  assert.equal(calls.length, 0);
+});

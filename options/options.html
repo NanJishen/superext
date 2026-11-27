@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>极限扩展 - 设置</title>
+<link rel="icon" href="/icons/32.png">
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="/icons/48.png" alt="">极限扩展</div>
+    <nav class="nav" aria-label="设置分类">
+      <button type="button" data-p="newtab"><svg viewBox="0 0 16 16"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>常规设置</button>
+      <button type="button" data-p="linkding"><svg viewBox="0 0 16 16"><path d="M4 1.5h8a1 1 0 0 1 1 1v12l-5-3-5 3v-12a1 1 0 0 1 1-1z"/></svg>稍后阅读</button>
+      <button type="button" data-p="translate"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>翻译服务</button>
+      <button type="button" data-p="proxy"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h4M10 8h4M8 2v4M8 10v4"/><circle cx="8" cy="8" r="1.4"/></svg>代理服务</button>
+      <button type="button" data-p="speed"><svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M6.5 6l3.5 2-3.5 2z"/></svg>视频播放</button>
+      <button type="button" data-p="dark"><svg viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3 4.5 4.5 0 0 0 13 9.5z"/></svg>深色网站</button>
+      <button type="button" data-p="privacy"><svg viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8-3.2-1.2-5.5-3.6-5.5-6.8V3.5z"/><path d="M5.8 8l1.7 1.7L10.5 6.5"/></svg>隐私防护</button>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <!-- 常规设置 -->
+    <section class="panel" id="p-newtab">
+      <header><h2>常规设置</h2><p class="desc">新标签页跳转的网址，以及弹出菜单中扩展列表的显示。</p></header>
+
+      <h3>新标签页</h3>
+      <div class="card">
+        <div class="item form">
+          <div class="t"><label for="url">网址</label></div>
+          <input id="url" placeholder="https://example.com" spellcheck="false" autofocus>
+        </div>
+        <div class="foot"><span class="msg" id="msg"></span><button id="save">保存</button></div>
+      </div>
+
+      <h3>扩展列表</h3>
+      <div class="card">
+        <div class="item stack">
+          <div class="head">
+            <div class="t"><b>隐藏的扩展</b><small>勾选的扩展不会显示在弹出菜单「扩展」的启停列表中，勾选后自动保存</small></div>
+            <span class="msg" id="hxmsg"></span>
+          </div>
+          <div class="hx" id="hx"></div>
+        </div>
+      </div>
+
+      <h3>备份与恢复</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t">
+            <b>导出 / 导入设置</b>
+            <small>保存为 JSON 文件，换电脑后一键恢复。包含翻译、Linkding、代理服务（含服务器里的账号密码）等设置；不含 Linkding 令牌和 Geosite / GeoIP 数据，请妥善保管</small>
+            <span class="msg" id="bkmsg"></span>
+          </div>
+          <div class="ctl" style="display:flex;gap:8px">
+            <button type="button" id="export" class="ghost">导出</button>
+            <button type="button" id="import" class="ghost">导入</button>
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 稍后阅读 -->
+    <section class="panel" id="p-linkding" hidden>
+      <header><h2>稍后阅读</h2><p class="desc">通过 Linkding 的 API 保存当前页面，并在弹出菜单的书签页里搜索和浏览你的 Linkding 书签。</p></header>
+
+      <h3>服务器</h3>
+      <div class="card">
+        <div class="item form">
+          <div class="t"><label for="linkding">服务器地址</label></div>
+          <input id="linkding" placeholder="https://linkding.example.com" spellcheck="false">
+        </div>
+        <div class="item form">
+          <div class="t"><label for="ld-token">API 令牌</label><small>仅保存在本机，不同步、不导出</small></div>
+          <input id="ld-token" type="password" autocomplete="off" spellcheck="false" placeholder="在 Linkding 的「设置 → 集成」里复制">
+        </div>
+        <div class="foot"><span class="msg" id="lmsg"></span><button type="button" id="ltest" class="ghost">测试连接</button><button id="lsave">保存</button></div>
+      </div>
+
+      <h3>保存</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>默认标为稍后阅读</b><small>保存时自动勾选「稍后阅读」，即在 Linkding 中标为未读</small></div>
+          <div class="ctl">
+            <select id="ld-unread" aria-label="默认标为稍后阅读">
+              <option value="on">开启</option>
+              <option value="off">关闭</option>
+            </select>
+            <span class="msg" id="lumsg"></span>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>保存当前页面</b><small>快捷键，需含 Ctrl / Alt / ⌘ 之一。结果显示在图标角标：✓ 已保存，= 已收藏过，! 失败</small></div>
+          <div class="ctl"><button type="button" class="key" id="lk-key"></button></div>
+        </div>
+        <div class="foot"><span class="msg" id="lkmsg"></span><button type="button" id="lk-off" class="ghost">清除快捷键</button><button type="button" id="lk-def" class="ghost">恢复默认</button></div>
+      </div>
+    </section>
+
+    <!-- 翻译服务 -->
+    <section class="panel" id="p-translate" hidden>
+      <header><h2>翻译服务</h2></header>
+
+      <h3>翻译接口</h3>
+      <div class="card">
+        <div class="item form">
+          <div class="t"><label for="tl-url">Mtrans</label><small>填写 API 接口</small></div>
+          <input id="tl-url" placeholder="https://mtrans.example.com/translate" spellcheck="false">
+        </div>
+        <div class="item form">
+          <div class="t"><label for="tl-from">源语言</label><small>auto 自动检测</small></div>
+          <input id="tl-from" placeholder="auto" spellcheck="false">
+        </div>
+        <div class="item form">
+          <div class="t"><label for="tl-target">目标语言</label><small>如 zh-CN、en、ja</small></div>
+          <input id="tl-target" placeholder="zh-CN" spellcheck="false">
+        </div>
+        <div class="item"><div id="tout"></div></div>
+        <div class="foot"><span class="msg" id="tmsg"></span><button type="button" id="ttest" class="ghost">测试连接</button><button id="tsave">保存</button></div>
+      </div>
+
+      <h3>译文显示</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>显示方式</b></div>
+          <div class="ctl">
+            <select id="tr-mode" aria-label="显示方式">
+              <option value="below">译文在原文下方</option>
+              <option value="replace">直接替换原文</option>
+            </select>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>样式</b></div>
+          <div class="ctl">
+            <select id="tr-style" aria-label="样式">
+              <option value="quote">引用</option>
+              <option value="block">底色块</option>
+              <option value="plain">无装饰</option>
+            </select>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>译文字号</b></div>
+          <div class="ctl">
+            <select id="tr-size" aria-label="译文字号">
+              <option value="1">100%</option>
+              <option value="0.95">95%</option>
+              <option value="0.9">90%</option>
+              <option value="0.85">85%</option>
+            </select>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>颜色</b><small>强调色与译文色<span id="tr-color-note"></span></small></div>
+          <div class="ctl inline"><input type="color" id="tr-accent" aria-label="强调色" title="强调色"><input type="color" id="tr-color" aria-label="译文颜色" title="译文颜色"><button type="button" id="tr-color-clear" class="ghost">跟随页面</button></div>
+        </div>
+        <div class="item form">
+          <div class="t"><b>预览</b></div>
+          <div id="tr-preview"><p id="tr-orig">The quick brown fox jumps over the lazy dog.</p><xl-tr>敏捷的棕色狐狸跳过了那只懒狗。</xl-tr></div>
+          <style id="tr-preview-style"></style>
+        </div>
+        <div class="foot"><span class="msg" id="trmsg"></span><button type="button" id="tr-def" class="ghost">恢复默认</button></div>
+      </div>
+
+      <h3>快捷键与字幕</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>段落翻译触发方式</b><small>鼠标停在段落上时触发，翻译该段；再触发一次恢复原文。有框选文字时改为在选区旁弹出译文</small></div>
+          <div class="ctl">
+            <select id="tk-mode" aria-label="触发方式">
+              <option value="single">单击</option>
+              <option value="double">双击</option>
+              <option value="off">关闭</option>
+            </select>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>段落翻译快捷键</b><small>点击后按下新的按键，Esc 取消，自动保存</small></div>
+          <div class="ctl"><button type="button" class="key" id="tk-key"></button></div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>YouTube 字幕翻译</b><small>开启字幕（CC）后自动翻译；双语显示在原字幕上方，仅译文会隐藏原字幕</small></div>
+          <div class="ctl">
+            <select id="yt-mode" aria-label="YouTube 字幕翻译">
+              <option value="bilingual">双语</option>
+              <option value="only">仅译文</option>
+              <option value="off">关闭</option>
+            </select>
+            <span class="msg" id="ytmsg"></span>
+          </div>
+        </div>
+        <div class="foot"><span class="msg" id="tkmsg"></span><button type="button" id="tk-def" class="ghost">恢复快捷键默认</button></div>
+      </div>
+    </section>
+
+    <!-- 代理服务 -->
+    <section class="panel" id="p-proxy" hidden>
+      <header><h2>代理服务</h2><p class="desc">通过 PAC 脚本让浏览器按规则选择直连、代理或拦截，支持 GeoIP 和 Geosite 分流。</p></header>
+
+      <h3>运行</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>代理模式</b><small>关闭时交还给浏览器 / 系统设置</small></div>
+          <div class="ctl">
+            <select id="px-mode" aria-label="代理模式">
+              <option value="off">关闭</option>
+              <option value="rules">规则分流</option>
+              <option value="global">全局代理</option>
+            </select>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>默认出口</b><small>规则里的 <code>PROXY</code> 和全局代理使用；弹出菜单里也可切换</small></div>
+          <div class="ctl"><select id="px-active" aria-label="默认出口"></select></div>
+        </div>
+      </div>
+
+      <h3>代理服务器</h3>
+      <div class="card">
+        <div class="item stack">
+          <div class="t">
+            <label for="px-servers">服务器列表</label>
+            <small>每行一个：<code>协议://[用户名:密码@]主机:端口#名称</code>，支持 http、https、socks5、socks4，Chrome 不支持 SOCKS 认证。局域网 v2rayN 需勾选「允许来自局域网的连接」并放行端口</small>
+          </div>
+          <textarea id="px-servers" class="px-ta" rows="3" spellcheck="false" placeholder="socks5://192.168.1.100:10808#v2rayN"></textarea>
+        </div>
+      </div>
+
+      <h3>分流规则</h3>
+      <div class="card">
+        <div class="item stack">
+          <div class="t">
+            <label for="px-rules">规则</label>
+            <small>每行一条，从上到下匹配，先匹配到的生效。类型：<code>DOMAIN</code> <code>DOMAIN-SUFFIX</code> <code>DOMAIN-KEYWORD</code> <code>IP-CIDR</code> <code>GEOSITE</code> <code>GEOIP</code>；动作：<code>DIRECT</code> <code>BLOCK</code> <code>PROXY</code> 或服务器名称；<code>FINAL,动作</code> 为默认。<code>GEOIP</code> / <code>IP-CIDR</code> 后加 <code>,no-resolve</code> 则不在本地解析域名，可避免 DNS 泄露</small>
+          </div>
+          <textarea id="px-rules" class="px-ta" rows="10" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <h3>规则库（Geosite / GeoIP）</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>规则库来源</b></div>
+          <div class="ctl">
+            <select id="px-src" aria-label="规则库来源">
+              <option value="metacubex">MetaCubeX</option>
+              <option value="metacubex-cdn">MetaCubeX（CDN）</option>
+              <option value="loyalsoldier">Loyalsoldier</option>
+              <option value="loyalsoldier-cdn">Loyalsoldier（CDN）</option>
+              <option value="custom">自定义</option>
+            </select>
+          </div>
+        </div>
+        <div class="item form" id="px-site-row" hidden>
+          <div class="t"><label for="px-site">Geosite 地址</label><small>{name} 会替换为分类名</small></div>
+          <input id="px-site" spellcheck="false">
+        </div>
+        <div class="item form" id="px-ip-row" hidden>
+          <div class="t"><label for="px-ip">GeoIP 地址</label></div>
+          <input id="px-ip" spellcheck="false">
+        </div>
+        <div class="item row">
+          <div class="t"><b>自动更新</b></div>
+          <div class="ctl">
+            <select id="px-days" aria-label="自动更新规则库">
+              <option value="1">每天</option>
+              <option value="7">每周</option>
+            </select>
+          </div>
+        </div>
+        <div class="item px-box"><div class="px-out" id="px-geo"></div></div>
+      </div>
+
+      <div class="card px-apply">
+        <div class="item px-box"><div class="px-out" id="px-status" role="status"></div></div>
+        <div class="foot"><button type="button" id="px-update" class="ghost">更新规则库</button><button type="button" id="px-save">保存并应用</button></div>
+      </div>
+
+      <h3>规则测试</h3>
+      <div class="card">
+        <div class="item stack">
+          <div class="px-test">
+            <input id="px-th" placeholder="域名或完整网址" spellcheck="false" aria-label="域名或网址">
+            <input id="px-ti" placeholder="解析到的 IP（可选）" spellcheck="false" aria-label="解析到的 IP">
+            <button type="button" id="px-test" class="ghost">测试</button>
+          </div>
+          <span class="help">查看域名会命中哪条规则、走哪个出口；含 GEOIP / IP-CIDR 规则时可再填解析到的 IP</span>
+          <div class="px-out" id="px-tout"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视频播放 -->
+    <section class="panel" id="p-speed" hidden>
+      <header><h2>视频播放</h2><p class="desc">在有视频或音频的页面上，用快捷键调整播放倍速。点击按键后按下新的按键，Esc 取消，修改后自动保存。</p></header>
+      <div class="card">
+        <div class="item row"><div class="t"><b>减速</b><small>每次降低 0.2 倍</small></div><div class="ctl"><button type="button" class="key" data-act="dec"></button></div></div>
+        <div class="item row"><div class="t"><b>加速</b><small>每次提高 0.2 倍</small></div><div class="ctl"><button type="button" class="key" data-act="inc"></button></div></div>
+        <div class="item row"><div class="t"><b>重置</b><small>恢复 1.00 倍</small></div><div class="ctl"><button type="button" class="key" data-act="reset"></button></div></div>
+        <div class="foot"><span class="msg" id="kmsg"></span><button type="button" id="kdef" class="ghost">恢复默认</button></div>
+      </div>
+    </section>
+
+    <!-- 深色网站 -->
+    <section class="panel" id="p-dark" hidden>
+      <header><h2>深色网站</h2><p class="desc">为指定网站启用深色样式，图片和视频会保持原样。</p></header>
+      <div class="card">
+        <div class="item stack">
+          <div class="t"><label for="dark">网站域名</label><small>每行一个，子域名同样生效</small></div>
+          <textarea id="dark" placeholder="bilibili.com&#10;example.com" spellcheck="false"></textarea>
+        </div>
+        <div class="foot"><span class="msg" id="dmsg"></span><button id="dsave">保存</button></div>
+      </div>
+    </section>
+
+    <!-- 隐私防护 -->
+    <section class="panel" id="p-privacy" hidden>
+      <header><h2>隐私防护</h2><p class="desc">防止网页通过 WebRTC 获取你的真实 IP（包括内网 IP 和使用代理 / VPN 时的真实公网 IP）。</p></header>
+      <div class="card">
+        <div class="item form">
+          <div class="t"><label for="rtc">WebRTC IP 处理策略</label><small>选择后自动保存</small><span class="msg" id="rmsg"></span></div>
+          <select id="rtc">
+            <option value="disable_non_proxied_udp">强力防泄露（推荐）：仅走代理，不暴露任何本机 IP</option>
+            <option value="default_public_interface_only">仅暴露默认公网出口 IP，隐藏内网 IP</option>
+            <option value="default_public_and_private_interfaces">暴露公网和内网 IP（Chrome 默认之一）</option>
+            <option value="default">浏览器默认（不接管）</option>
+          </select>
+        </div>
+        <div class="item"><span class="help" id="rtc-help"></span><span class="help">「强力防泄露」下，视频会议、P2P 传输等依赖 WebRTC 直连的功能可能变慢或无法连接，遇到问题可切换为其他策略。</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/shared/dom.js"></script>
+<script src="/shared/shared.js"></script>
+<script src="/shared/schema.js"></script>
+<script src="/shared/linkding.js"></script>
+<script src="/shared/proxy-core.js"></script>
+<script src="proxy-page.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
