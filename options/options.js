@@ -206,7 +206,7 @@ function normHost(s) {
     .trim()
     .toLowerCase()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
-    .split(/[\/?#]/)[0]
+    .split(/[/?#]/)[0]
     .replace(/:\d+$/, '')
     .replace(/^\*\./, '')
     .replace(/^www\./, '');
@@ -231,13 +231,14 @@ $('dsave').onclick = async () => {
   toast('dmsg', bad.length ? `已保存 ${list.length} 个，忽略无效：${bad.join('、')}` : `已保存 ${list.length} 个网站`, 2500);
 };
 
-/* ---------- 网页翻译：Mtrans（存 storage.local） ---------- */
+/* ---------- 网页翻译：服务列表（trServices）与语言、Mtrans 地址（mtransCfg），都存 storage.local ---------- */
 const tl = { url: $('tl-url'), from: $('tl-from'), target: $('tl-target') };
 
 const fillTranslate = (c) => {
   tl.url.value = c.url;
   tl.from.value = c.from;
   tl.target.value = c.target;
+  $('bi-tgt').textContent = c.target;
 };
 const readTranslate = () => ({
   url: tl.url.value.trim(),
@@ -258,33 +259,244 @@ async function grantHost(cfg) {
   return chrome.permissions.request({ origins }).catch(() => false);
 }
 
-async function saveTranslate() {
+// 保存语言和 Mtrans 地址；msgId 是提示显示的位置
+async function saveTranslate(msgId = 'tmsg') {
   const cfg = readTranslate();
   const granted = await grantHost(cfg);
-  if (granted === null) return toast('tmsg', '接口地址无效');
+  if (granted === null) return toast(msgId, '接口地址无效');
   try {
     await chrome.storage.local.set({ mtransCfg: cfg });
   } catch (e) {
-    return toast('tmsg', '保存失败');
+    return toast(msgId, '保存失败');
   }
   fillTranslate(cfg);
-  toast('tmsg', granted ? '已保存' : '已保存，但未授权该域名，翻译将无法使用', 3500);
+  toast(msgId, granted ? '已保存' : '已保存，但未授权该域名，翻译将无法使用', 3500);
 }
-$('tsave').onclick = saveTranslate;
-for (const el of [tl.url, tl.from, tl.target]) {
+$('tsave').onclick = () => saveTranslate('tmsg');
+$('tl-url-save').onclick = () => saveTranslate('tl-url-msg');
+tl.url.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveTranslate('tl-url-msg');
+});
+for (const el of [tl.from, tl.target]) {
   el.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') saveTranslate();
+    if (e.key === 'Enter') saveTranslate('tmsg');
   });
 }
 
-$('ttest').onclick = async () => {
-  const cfg = readTranslate();
-  const granted = await grantHost(cfg);
-  if (granted === null) return toast('tmsg', '接口地址无效');
-  if (!granted) return toast('tmsg', '未授权该域名');
-  $('tout').textContent = '测试中…';
-  const r = await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE_TEST, cfg }).catch(() => null);
-  $('tout').textContent = r && r.lines ? r.lines.join('\n') : '测试失败：后台无响应，请重新加载扩展';
+/* AI / DeepL 设置（存 storage.local，含密钥：不同步、不导出） */
+const aiEl = {
+  preset: $('ai-preset'),
+  oUrl: $('ai-openai-url'),
+  oKey: $('ai-openai-key'),
+  oModel: $('ai-openai-model'),
+  cKey: $('ai-claude-key'),
+  cModel: $('ai-claude-model'),
+  gKey: $('ai-gemini-key'),
+  gModel: $('ai-gemini-model'),
+  dKey: $('ai-deepl-key'),
+  prompt: $('ai-prompt'),
+};
+const fillAi = (c) => {
+  aiEl.oUrl.value = c.openai.url;
+  aiEl.oKey.value = c.openai.key;
+  aiEl.oModel.value = c.openai.model;
+  aiEl.cKey.value = c.claude.key;
+  aiEl.cModel.value = c.claude.model;
+  aiEl.gKey.value = c.gemini.key;
+  aiEl.gModel.value = c.gemini.model;
+  aiEl.dKey.value = c.deepl.key;
+  aiEl.prompt.value = c.prompt;
+};
+const readAi = () =>
+  xlAiCfg({
+    openai: { url: aiEl.oUrl.value, key: aiEl.oKey.value, model: aiEl.oModel.value },
+    claude: { key: aiEl.cKey.value, model: aiEl.cModel.value },
+    gemini: { key: aiEl.gKey.value, model: aiEl.gModel.value },
+    deepl: { key: aiEl.dKey.value },
+    prompt: aiEl.prompt.value,
+  });
+fillAi(xlAiCfg());
+chrome.storage.local.get('aiCfg').then((r) => fillAi(xlAiCfg(r.aiCfg)));
+
+async function saveAi(msgId) {
+  const cfg = readAi();
+  try {
+    await chrome.storage.local.set({ aiCfg: cfg });
+  } catch (e) {
+    return toast(msgId, '保存失败');
+  }
+  fillAi(cfg);
+  toast(msgId, '已保存');
+}
+for (const id of ['ai-openai', 'ai-claude', 'ai-gemini', 'ai-deepl']) $(`${id}-save`).onclick = () => saveAi(`${id}-msg`);
+$('ai-psave').onclick = () => saveAi('ai-pmsg');
+aiEl.preset.onchange = () => {
+  const p = XL_AI_PRESETS.find((x) => x.id === aiEl.preset.value);
+  if (p) {
+    aiEl.oUrl.value = p.url;
+    aiEl.oModel.value = p.model;
+  }
+  aiEl.preset.value = '';
+};
+for (const el of Object.values(aiEl)) {
+  if (el.tagName === 'INPUT') el.addEventListener('keydown', (e) => e.key === 'Enter' && saveAi('ai-pmsg'));
+}
+
+// 开启一个还没配置好的服务时，直接展开它的编辑面板
+const needsSetup = (id) => {
+  const c = readAi();
+  if (id === 'deepl') return !c.deepl.key;
+  if (id === 'openai') return !c.openai.url || !c.openai.model;
+  if (id === 'claude') return !c.claude.key || !c.claude.model;
+  if (id === 'gemini') return !c.gemini.key || !c.gemini.model;
+  if (id === 'mtrans') return !tl.url.value.trim();
+  return false;
+};
+
+/* 服务列表：开关、测试、编辑 */
+const svcRows = Object.fromEntries([...document.querySelectorAll('.svc-wrap')].map((w) => [w.dataset.svc, w]));
+// 网页翻译和视频字幕各有一份服务开关：trServices（网页）、ytServices（字幕；不存在时沿用网页）
+let svcScope = 'page';
+let svcPage = xlTrServices();
+let svcVideo = null; // null = 视频字幕沿用网页翻译的设置
+const svcCur = () => (svcScope === 'video' ? svcVideo || svcPage : svcPage);
+
+function renderSvc() {
+  const on = svcCur();
+  for (const [id, w] of Object.entries(svcRows)) w.querySelector('.sw input').checked = !!on[id];
+  document.querySelectorAll('#svc-scope button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.v === svcScope);
+    b.setAttribute('aria-checked', String(b.dataset.v === svcScope));
+  });
+  $('svc-scope-note').textContent =
+    svcScope === 'page'
+      ? '网页翻译（整页、划词、段落翻译）使用的服务'
+      : svcVideo
+        ? 'YouTube 等视频字幕使用的服务（已单独设置）'
+        : 'YouTube 等视频字幕使用的服务（现在沿用网页翻译的设置，改动开关后会单独保存）';
+  $('svc-inherit').hidden = !(svcScope === 'video' && svcVideo);
+}
+renderSvc();
+chrome.storage.local.get(['trServices', 'ytServices', 'mtransCfg']).then((r) => {
+  svcPage = xlTrServices(r.trServices, r.mtransCfg);
+  svcVideo = r.ytServices && typeof r.ytServices === 'object' ? xlTrServices(r.ytServices) : null;
+  renderSvc();
+});
+$('svc-scope').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  svcScope = b.dataset.v;
+  renderSvc();
+};
+$('svc-inherit').onclick = async () => {
+  try {
+    await chrome.storage.local.remove('ytServices');
+  } catch (e) {
+    return;
+  }
+  svcVideo = null;
+  renderSvc();
+};
+
+const svcOut = (id, text, cls = '') => {
+  const o = svcRows[id].querySelector('.svc-out');
+  o.textContent = text;
+  o.className = 'svc-out ' + cls;
+};
+const svcMore = (id, open) => {
+  const m = svcRows[id].querySelector('.svc-more');
+  if (m) m.hidden = open === undefined ? !m.hidden : !open;
+  return m && !m.hidden;
+};
+
+for (const [id, w] of Object.entries(svcRows)) {
+  w.querySelector('.sw input').onchange = async (e) => {
+    const next = { ...svcCur(), [id]: e.target.checked };
+    try {
+      if (svcScope === 'video') await chrome.storage.local.set({ ytServices: next });
+      else await chrome.storage.local.set({ trServices: next });
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      return svcOut(id, '保存失败', 'err');
+    }
+    if (svcScope === 'video') svcVideo = next;
+    else svcPage = next;
+    $('svc-inherit').hidden = !(svcScope === 'video' && svcVideo);
+    if (svcScope === 'video') renderSvc();
+    if (e.target.checked && needsSetup(id)) svcMore(id, true); // 开启了还没配置好的服务：直接展开编辑
+  };
+  w.querySelector('.svc-edit').onclick = () => {
+    if (svcMore(id) && id === 'builtin') biStatus();
+  };
+  w.querySelector('.svc-test').onclick = () => testService(id);
+}
+
+async function testService(id) {
+  const btn = svcRows[id].querySelector('.svc-test');
+  btn.disabled = true;
+  svcOut(id, '测试中…');
+  try {
+    if (id === 'builtin') {
+      const cfg = readTranslate();
+      const t0 = Date.now();
+      // 点击测试属于用户操作，允许在这里下载缺少的语言模型
+      const out = await xlBuiltinTranslate('Hello, world!', { ...cfg, from: cfg.from === 'auto' ? 'en' : cfg.from }, true);
+      return svcOut(id, `✓ ${Date.now() - t0}ms  Hello, world! → ${out}`, 'ok');
+    }
+    const cfg = readTranslate();
+    if (id === 'mtrans') {
+      const granted = await grantHost(cfg);
+      if (granted === null) return svcOut(id, '✗ 接口地址无效', 'err');
+      if (!granted) return svcOut(id, '✗ 未授权该域名', 'err');
+    }
+    const r = await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE_TEST, cfg, service: id, ai: readAi() }).catch(() => null);
+    if (!r || !r.lines) return svcOut(id, '✗ 后台无响应，请重新加载扩展', 'err');
+    svcOut(id, r.lines.join('\n'), r.lines.some((l) => l.startsWith('✗')) ? 'err' : 'ok');
+  } catch (e) {
+    svcOut(id, '✗ ' + (e && e.message ? e.message : e), 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* 浏览器内置 AI：查看 / 下载语言模型（下载需要用户点击触发，所以放在设置页） */
+const BI_STATE = { available: '已下载，可以使用', downloadable: '未下载，点击右侧按钮下载', downloading: '正在下载', unavailable: '不支持这个语言组合' };
+async function biStatus() {
+  const el = $('bi-status');
+  if (!xlBuiltinSupported()) {
+    el.textContent = '当前浏览器不支持内置翻译（Translator API），需要 Chrome 138+ 或 Edge 148+。';
+    $('bi-dl').disabled = true;
+    return;
+  }
+  const src = $('bi-src').value;
+  const tgt = xlBiLang(readTranslate().target);
+  el.textContent = `${src} → ${tgt}：检查中…`;
+  try {
+    const a = await Promise.race([
+      Translator.availability({ sourceLanguage: src, targetLanguage: tgt }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('超时，请稍后再试')), 5000)),
+    ]);
+    el.textContent = `${src} → ${tgt}：${BI_STATE[a] || a}`;
+  } catch (e) {
+    el.textContent = `${src} → ${tgt}：无法检查（${e.message}）`;
+  }
+}
+$('bi-src').onchange = biStatus;
+$('bi-dl').onclick = async () => {
+  const btn = $('bi-dl');
+  const src = $('bi-src').value;
+  const tgt = xlBiLang(readTranslate().target);
+  btn.disabled = true;
+  try {
+    xlBi.bad.delete(`${src}>${tgt}`);
+    await xlBuiltinGet(src, tgt, true, (p) => toast('bi-msg', `下载中 ${Math.round(p * 100)}%`, 0));
+    toast('bi-msg', '语言模型已就绪');
+  } catch (e) {
+    toast('bi-msg', '失败：' + e.message, 4000);
+  } finally {
+    btn.disabled = false;
+    biStatus();
+  }
 };
 
 /* ---------- WebRTC 防泄露（chrome.privacy） ---------- */
@@ -482,6 +694,7 @@ loadHx();
 const ytSel = $('yt-mode');
 ytSel.value = XL_YTMODE;
 ytSel.addEventListener('change', () => saveSync({ ytMode: ytSel.value }, 'ytmsg'));
+$('sel-btn').addEventListener('change', (e) => saveSync({ selTrBtn: e.target.checked }, 'selmsg'));
 
 /* ---------- 备份与恢复 ---------- */
 const BACKUP_KEYS = xlStoreKeys('sync', 'backup'); // 见 shared/schema.js
@@ -534,6 +747,8 @@ function sanitizeBackup(d) {
   }
   if (['single', 'double', 'off'].includes(s.translateMode)) out.sync.translateMode = s.translateMode;
   if (['bilingual', 'only', 'off'].includes(s.ytMode)) out.sync.ytMode = s.ytMode;
+  if (typeof s.selTrBtn === 'boolean') out.sync.selTrBtn = s.selTrBtn;
+  if (s.ytStyle && typeof s.ytStyle === 'object') out.sync.ytStyle = xlYtStyle(s.ytStyle);
   if (Array.isArray(s.hiddenExts)) out.sync.hiddenExts = s.hiddenExts.filter(isStr);
   if (isStr(s.newtabUrl) && (s.newtabUrl === '' || isHttpUrl(s.newtabUrl))) {
     out.sync.newtabUrl = s.newtabUrl;
@@ -556,13 +771,17 @@ function sanitizeBackup(d) {
 
   const m = d.local && d.local.mtransCfg;
   if (m && typeof m === 'object' && (!isStr(m.url) || m.url === '' || isHttpUrl(m.url))) out.local.mtransCfg = xlTranslateCfg(m);
+  const sv = d.local && d.local.trServices;
+  if (sv && typeof sv === 'object') out.local.trServices = xlTrServices(sv);
+  const yv = d.local && d.local.ytServices;
+  if (yv && typeof yv === 'object') out.local.ytServices = xlTrServices(yv);
   return out;
 }
 
 async function exportSettings() {
   try {
     const sync = await store.get(BACKUP_KEYS);
-    const { mtransCfg, proxyCfg } = await chrome.storage.local.get(xlStoreKeys('local', 'backup'));
+    const { mtransCfg, trServices, ytServices, proxyCfg } = await chrome.storage.local.get(xlStoreKeys('local', 'backup'));
     const url = localStorage.getItem('url');
     if (url !== null) sync.newtabUrl = url;
     const data = {
@@ -570,7 +789,7 @@ async function exportSettings() {
       version: chrome.runtime.getManifest().version,
       exportedAt: new Date().toISOString(),
       sync,
-      local: { ...(mtransCfg ? { mtransCfg } : {}), ...(proxyCfg ? { proxyCfg: xlProxyCfg(proxyCfg) } : {}) }, // 代理规则库（Geosite / GeoIP 数据）不导出，导入后会重新下载
+      local: { ...(mtransCfg ? { mtransCfg } : {}), ...(trServices ? { trServices: xlTrServices(trServices) } : {}), ...(ytServices ? { ytServices: xlTrServices(ytServices) } : {}), ...(proxyCfg ? { proxyCfg: xlProxyCfg(proxyCfg) } : {}) }, // 代理规则库（Geosite / GeoIP 数据）不导出，导入后会重新下载
     };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -596,12 +815,14 @@ async function importSettings(file) {
     return toast('bkmsg', '导入失败：不是本扩展导出的设置文件', 3500);
   }
   const r = sanitizeBackup(data);
-  const n = Object.keys(r.sync).length + (r.local.mtransCfg ? 1 : 0) + (r.local.proxyCfg ? 1 : 0);
+  const n = Object.keys(r.sync).length + (r.local.mtransCfg ? 1 : 0) + (r.local.trServices ? 1 : 0) + (r.local.ytServices ? 1 : 0) + (r.local.proxyCfg ? 1 : 0);
   if (!n) return toast('bkmsg', '导入失败：文件里没有可用的设置', 3500);
   if (!confirm(`将导入 ${n} 项设置，并覆盖当前的同名设置。继续吗？`)) return;
   try {
     if (Object.keys(r.sync).length) await store.set(r.sync);
     if (r.local.mtransCfg) await chrome.storage.local.set({ mtransCfg: r.local.mtransCfg });
+    if (r.local.trServices) await chrome.storage.local.set({ trServices: r.local.trServices });
+    if (r.local.ytServices) await chrome.storage.local.set({ ytServices: r.local.ytServices });
     if (r.local.proxyCfg) await chrome.storage.local.set({ proxyCfg: r.local.proxyCfg });
     if (r.newtab !== null) localStorage.setItem('url', r.newtab);
   } catch (e) {
@@ -610,7 +831,7 @@ async function importSettings(file) {
   let text = '已导入，正在刷新…';
   let wait = 800;
   const cfg = r.local.mtransCfg;
-  if (cfg && cfg.url && !(await chrome.permissions.contains({ origins: xlOrigins(cfg) }).catch(() => false))) {
+  if (cfg && cfg.url && (!r.local.trServices || r.local.trServices.mtrans) && !(await chrome.permissions.contains({ origins: xlOrigins(cfg) }).catch(() => false))) {
     text = '已导入，但翻译接口的域名未授权，请到「翻译服务」点一次保存';
     wait = 4000;
   }
@@ -695,15 +916,74 @@ $('tr-def').onclick = () => {
 fillTr({});
 store.get(XL_TR_KEYS).then(fillTr);
 
+/* ---------- 字幕样式（YouTube）：原文 / 译文的颜色、大小、粗细，背景颜色与透明度 ---------- */
+const ysEl = { oc: $('yts-oc'), tc: $('yts-tc'), bg: $('yts-bg'), os: $('yts-os'), ow: $('yts-ow'), ts: $('yts-ts'), tw: $('yts-tw'), ba: $('yts-ba') };
+let ys = xlYtStyle();
+let ysTimer = 0;
+
+function ysRender() {
+  $('yts-box').style.cssText = $('yts-box2').style.cssText = '';
+  const bg = xlYtBg(ys);
+  Object.assign($('yts-box').style, { background: bg, color: ys.tc, fontSize: ys.ts + 'px', fontWeight: ys.tw });
+  Object.assign($('yts-box2').style, { background: bg, color: ys.oc, fontSize: ys.os + 'px', fontWeight: ys.ow });
+  ysEl.oc.value = ys.oc;
+  ysEl.tc.value = ys.tc;
+  ysEl.bg.value = ys.bg;
+  if (document.activeElement !== ysEl.os) ysEl.os.value = ys.os;
+  if (document.activeElement !== ysEl.ts) ysEl.ts.value = ys.ts;
+  ysEl.ow.value = String(ys.ow);
+  ysEl.tw.value = String(ys.tw);
+  ysEl.ba.value = ys.ba;
+  $('yts-bav').textContent = ys.ba + '%';
+}
+
+// save=false：拖动中只更新预览；save=true：整理成合法值后保存（稍等一下合并连续的修改）
+function ysSet(patch, save) {
+  ys = xlYtStyle({ ...ys, ...patch });
+  ysRender();
+  if (save) {
+    clearTimeout(ysTimer);
+    ysTimer = setTimeout(() => saveSync({ ytStyle: ys }, 'yts-msg'), 200);
+  }
+}
+// 取色器：拖动时实时预览，选定后保存（起始颜色就是当前值，默认文字白色、背景黑色）
+for (const k of ['oc', 'tc', 'bg']) {
+  ysEl[k].addEventListener('input', () => ysSet({ [k]: ysEl[k].value }, false));
+  ysEl[k].addEventListener('change', () => ysSet({ [k]: ysEl[k].value }, true));
+}
+for (const k of ['os', 'ts']) {
+  ysEl[k].addEventListener('input', () => {
+    if (ysEl[k].value !== '') ysSet({ [k]: ysEl[k].value }, false);
+  });
+  ysEl[k].addEventListener('change', () => {
+    ysSet({ [k]: ysEl[k].value }, true); // 超出 10–80 或留空时整理回合法值
+    ysEl[k].value = ys[k];
+  });
+}
+for (const k of ['ow', 'tw']) ysEl[k].addEventListener('change', () => ysSet({ [k]: ysEl[k].value }, true));
+ysEl.ba.addEventListener('input', () => ysSet({ ba: ysEl.ba.value }, false));
+ysEl.ba.addEventListener('change', () => ysSet({ ba: ysEl.ba.value }, true));
+$('yts-def').onclick = () => {
+  ys = xlYtStyle();
+  ysRender();
+  saveSync({ ytStyle: ys }, 'yts-msg');
+};
+ysRender();
+store.get('ytStyle').then((r) => {
+  ys = xlYtStyle(r.ytStyle);
+  ysRender();
+});
+
 /* ---------- 载入已保存的设置 ---------- */
 renderKeys();
-store.get(['speedKeys', 'darkSites', 'linkdingUrl', 'linkdingUnread', 'translateKey', 'translateMode', 'linkdingKey', 'ytMode']).then(({ speedKeys, darkSites, linkdingUrl, linkdingUnread, translateKey, translateMode, linkdingKey, ytMode }) => {
+store.get(['speedKeys', 'darkSites', 'linkdingUrl', 'linkdingUnread', 'translateKey', 'translateMode', 'linkdingKey', 'ytMode', 'selTrBtn']).then(({ speedKeys, darkSites, linkdingUrl, linkdingUnread, translateKey, translateMode, linkdingKey, ytMode, selTrBtn }) => {
+  $('sel-btn').checked = selTrBtn === true;
   for (const act of Object.keys(keys)) {
     if (speedKeys && speedKeys[act] && speedKeys[act].code) keys[act] = speedKeys[act];
   }
   renderKeys();
   if (Array.isArray(darkSites)) $('dark').value = darkSites.join('\n');
-  $('linkding').value = linkdingUrl ?? XL_LINKDING;
+  $('linkding').value = linkdingUrl ?? '';
   unreadSel.value = linkdingUnread === false ? 'off' : 'on';
   if (translateKey && translateKey.code) tkey = translateKey;
   if (['single', 'double', 'off'].includes(translateMode)) tkMode.value = translateMode;

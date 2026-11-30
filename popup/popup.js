@@ -2,7 +2,7 @@
 /* ---------- 标签切换与书签搜索（搜索框只在书签页显示） ---------- */
 function render() {
   chips.hidden = !(mode === 'bm' && LD.on && !sheetOpen);
-  if (mode === 'px' || mode === 'al') return (list.innerHTML = ''); // 代理页、闹钟页是独立的面板，不用列表
+  if (mode === 'tr' || mode === 'px' || mode === 'al') return (list.innerHTML = ''); // 翻译页、代理页、闹钟页是独立的面板，不用列表
   if (mode === 'ext') return renderExts();
   if (LD.on) return renderLinkding();
   if (!LD.loaded) return (list.innerHTML = '');
@@ -18,16 +18,17 @@ function setMode(m) {
   mode = m;
   localStorage.setItem('mode', m);
   tabBtns.forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-  // 代理页、闹钟页：只显示各自的面板，隐藏列表；搜索框只在书签页显示
+  // 翻译页、代理页、闹钟页：只显示各自的面板，隐藏列表；搜索框只在书签页显示
+  $('tr').hidden = m !== 'tr';
   $('px').hidden = m !== 'px';
   $('al').hidden = m !== 'al';
-  list.hidden = m === 'px' || m === 'al';
+  list.hidden = m === 'tr' || m === 'px' || m === 'al';
   q.hidden = m !== 'bm';
   updatePlaceholder();
   q.value = '';
   render();
   if (m === 'bm') q.focus();
-  document.dispatchEvent(new CustomEvent('popup:mode', { detail: m })); // 通知各标签页脚本（如代理页）
+  document.dispatchEvent(new CustomEvent('popup:mode', { detail: m })); // 通知各标签页脚本（如翻译页、代理页）
 }
 tabBtns.forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
 

@@ -1,11 +1,15 @@
 {
   "name": "xl-extension",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "description": "极限扩展：仅用于开发时的检查和单元测试，不参与扩展打包",
   "scripts": {
     "check": "node tools/check.js",
     "test": "node --test",
     "verify": "node tools/check.js && node --test"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
   }
 }

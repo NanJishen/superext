@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "极限扩展",
-  "version": "2.7",
+  "version": "2.8",
+  "minimum_chrome_version": "114",
   "description": "新标签页跳转；视频倍速；指定网站深色样式；书签栏与扩展启停；划词搜索与翻译；稍后阅读（Linkding）；网页与 YouTube 字幕翻译；代理分流（GeoIP / Geosite）；页面检测（RSS、加载失败域名、解除右键限制）；闹钟提醒；WebRTC 防泄露",
   "permissions": [
     "storage",
     "bookmarks",
     "favicon",
     "contextMenus",
-    "activeTab",
     "scripting",
     "management",
     "privacy",
@@ -51,6 +51,16 @@
     },
     {
       "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/selbtn.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
         "https://www.youtube.com/*"
       ],
       "js": [
@@ -58,6 +68,16 @@
       ],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content/youtube-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ],
   "icons": {

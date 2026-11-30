@@ -127,6 +127,7 @@ test('内容脚本能加载（content / dark / youtube / translate）', async ()
   assert.deepEqual(await runScripts([...base, 'content/dark.js']), []);
   assert.deepEqual(await runScripts([...base, 'content/youtube.js']), []);
   assert.deepEqual(await runScripts([...base, 'content/translate.js']), []);
+  assert.deepEqual(await runScripts([...base, 'content/selbtn.js']), []);
 });
 
 test('内容脚本：窗口里记录鼠标位置，translate.js 读取同一份', async () => {

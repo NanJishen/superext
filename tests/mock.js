@@ -110,6 +110,7 @@ function loadBackground(over = {}) {
     },
     notifications: { create: async (id, o) => log.notifications.push({ id, ...o }), clear() {}, onClicked: { addListener() {} } },
     windows: { create: async (o) => log.windows.push(o), getLastFocused: async () => { throw new Error('none'); }, update: async () => {} },
+    tabs: { onUpdated: { addListener: (f) => (listeners.tabUpdated = f) }, sendMessage: async () => {} },
     contextMenus: { update: async (id, o) => log.menuUpdates.push(JSON.parse(JSON.stringify([id, o]))), create() {}, removeAll: (cb) => cb && cb(), onClicked: { addListener() {} } },
     ...over,
   });

@@ -1,6 +1,6 @@
 // Linkding REST API 客户端（弹出菜单、设置页、后台脚本共用）
 // 文档：https://linkding.link/api/   认证：Authorization: Token <令牌>
-// 依赖 shared.js 里的 XL_LINKDING、xlOrigins
+// 依赖 shared.js 里的 xlOrigins
 
 const LD_TIMEOUT = 15000;
 
@@ -15,7 +15,7 @@ class LdError extends Error {
 async function ldConfig() {
   const s = await chrome.storage.sync.get(['linkdingUrl', 'linkdingUnread']);
   const { linkdingToken } = await chrome.storage.local.get('linkdingToken');
-  const base = (typeof s.linkdingUrl === 'string' ? s.linkdingUrl : XL_LINKDING).replace(/\/+$/, '');
+  const base = (typeof s.linkdingUrl === 'string' ? s.linkdingUrl : '').replace(/\/+$/, ''); // 服务器地址没有默认值，在设置页填写
   const token = typeof linkdingToken === 'string' ? linkdingToken.trim() : '';
   return {
     base,

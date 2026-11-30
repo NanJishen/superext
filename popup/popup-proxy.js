@@ -353,12 +353,12 @@
     const origin = new URL(pageUrl).origin;
     const found = await Promise.all(RSS_PATHS.map(async (p) => {
       try {
-        const res = await fetch(origin + p, { signal: AbortSignal.timeout(5000) });
-        if (!res.ok) return null;
-        const head = (await res.text()).slice(0, 2000);
+        const resp = await fetch(origin + p, { signal: AbortSignal.timeout(5000) });
+        if (!resp.ok) return null;
+        const head = (await resp.text()).slice(0, 2000);
         const m = /<(rss|feed|rdf:RDF)[\s>]/i.exec(head);
-        if (m) return { url: res.url || origin + p, title: '', type: m[1].toLowerCase() === 'feed' ? 'application/atom+xml' : 'application/rss+xml' };
-        if (/jsonfeed\.org/.test(head)) return { url: res.url || origin + p, title: '', type: 'application/feed+json' };
+        if (m) return { url: resp.url || origin + p, title: '', type: m[1].toLowerCase() === 'feed' ? 'application/atom+xml' : 'application/rss+xml' };
+        if (/jsonfeed\.org/.test(head)) return { url: resp.url || origin + p, title: '', type: 'application/feed+json' };
       } catch (e) {}
       return null;
     }));
@@ -435,9 +435,9 @@
       if (++ticks >= 20) clearInterval(timer);
     }, 1000);
     // 恢复文字选择
-    const st = document.createElement('style');
-    st.textContent = '*,*::before,*::after{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}';
-    (document.head || document.documentElement).appendChild(st);
+    const style = document.createElement('style');
+    style.textContent = '*,*::before,*::after{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}';
+    (document.head || document.documentElement).appendChild(style);
   }
 
   const pbUnlock = $('pb-unlock');

@@ -2,7 +2,7 @@
 const list = $('list');
 const q = $('q');
 const tabBtns = [...document.querySelectorAll('.tab')];
-let mode = ['ext', 'px', 'al'].includes(localStorage.getItem('mode')) ? localStorage.getItem('mode') : 'bm'; // bm 书签栏 / ext 扩展 / px 代理 / al 闹钟
+let mode = ['ext', 'tr', 'px', 'al'].includes(localStorage.getItem('mode')) ? localStorage.getItem('mode') : 'bm'; // bm 书签栏 / ext 扩展 / tr 翻译 / px 代理 / al 闹钟
 let barNodes = [];
 let exts = [];
 let bmReady = false; // 数据加载完成前不显示「为空」提示，避免闪一下

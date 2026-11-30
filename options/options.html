@@ -106,22 +106,218 @@
     <section class="panel" id="p-translate" hidden>
       <header><h2>翻译服务</h2></header>
 
-      <h3>翻译接口</h3>
+      <h3>翻译服务</h3>
       <div class="card">
-        <div class="item form">
-          <div class="t"><label for="tl-url">Mtrans</label><small>填写 API 接口</small></div>
-          <input id="tl-url" placeholder="https://mtrans.example.com/translate" spellcheck="false">
+        <div class="item row">
+          <div class="t"><b>适用范围</b><small id="svc-scope-note"></small></div>
+          <div class="ctl">
+            <button type="button" class="ghost" id="svc-inherit" hidden>沿用网页设置</button>
+            <span class="seg" id="svc-scope" role="radiogroup" aria-label="适用范围">
+              <button type="button" class="on" data-v="page" role="radio" aria-checked="true">网页翻译</button><button type="button" data-v="video" role="radio" aria-checked="false">视频字幕</button>
+            </span>
+          </div>
         </div>
+      </div>
+      <div class="card" id="svc-list">
+        <div class="svc-wrap" data-svc="microsoft">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><path fill="#f25022" d="M2 2h7.5v7.5H2z"/><path fill="#7fba00" d="M10.5 2H18v7.5h-7.5z"/><path fill="#00a4ef" d="M2 10.5h7.5V18H2z"/><path fill="#ffb900" d="M10.5 10.5H18V18h-7.5z"/></svg></span>
+            <b class="nm">微软</b>
+            <span class="ds">微软提供的翻译服务，使用统计机器翻译技术</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用微软"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit" disabled><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="google">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><rect x="1.5" y="1.5" width="17" height="17" rx="3" fill="#4285f4"/><text x="6.2" y="10.8" font-size="8.5" font-weight="700" fill="#fff" font-family="Arial,sans-serif" text-anchor="middle">G</text><text x="13.2" y="16" font-size="8" fill="#fff" font-family="sans-serif" text-anchor="middle">文</text></svg></span>
+            <b class="nm">谷歌</b>
+            <span class="ds">谷歌提供的翻译服务，使用统计机器翻译技术</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用谷歌"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit" disabled><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="builtin">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#5b6cf0"/><path d="M10 4.5l1.3 3.2 3.2 1.3-3.2 1.3L10 13.5 8.7 10.3 5.5 9l3.2-1.3z" fill="#fff"/><circle cx="14.6" cy="14.4" r="1.2" fill="#fff" opacity=".85"/></svg></span>
+            <b class="nm">浏览器内置 AI</b>
+            <span class="ds">使用浏览器内置模型在本地翻译，需要 Chrome 138+ 或 Edge 148+</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用浏览器内置 AI"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="hint" id="bi-status"></div>
+            <div class="row2">
+              <label for="bi-src" class="hint">语言模型</label>
+              <select id="bi-src" aria-label="原文语言">
+                <option value="en">英语</option><option value="ja">日语</option><option value="ko">韩语</option>
+                <option value="fr">法语</option><option value="de">德语</option><option value="es">西班牙语</option>
+                <option value="ru">俄语</option><option value="it">意大利语</option><option value="pt">葡萄牙语</option>
+                <option value="ar">阿拉伯语</option>
+              </select>
+              <span class="hint">→ <span id="bi-tgt"></span></span>
+              <button type="button" class="ghost" id="bi-dl">检查 / 下载</button>
+              <span class="msg" id="bi-msg"></span>
+            </div>
+            <div class="hint">首次使用需要下载对应语言的模型（约几十 MB），必须在这里手动点击触发；下载完成后在网页里才能使用。「源语言」设为 auto 时，每种语言都要各下载一次。</div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="deepl">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="#0f2b46"/><path d="M6 5.5h4a4.5 4.5 0 0 1 0 9H6z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+            <b class="nm">DeepL</b>
+            <span class="ds">DeepL 翻译，译文自然流畅，需要 API Key（有免费额度）</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用DeepL"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="item form">
+              <div class="t"><label for="ai-deepl-key">API Key</label><small>密钥以 :fx 结尾是免费版</small></div>
+              <input id="ai-deepl-key" type="password" autocomplete="off" spellcheck="false" placeholder="">
+            </div>
+            <div class="row2"><button type="button" id="ai-deepl-save">保存</button><span class="msg" id="ai-deepl-msg"></span></div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="mtrans">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.6 2.4 2.6 12.6 0 15M10 2.5c-2.6 2.4-2.6 12.6 0 15"/></svg></span>
+            <b class="nm">Mtrans</b>
+            <span class="ds">自建的 Mtrans 翻译接口，需要填写接口地址</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用Mtrans"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="item form">
+              <div class="t"><label for="tl-url">接口地址</label><small>填写 Mtrans 的 API 接口</small></div>
+              <input id="tl-url" placeholder="https://mtrans.example.com/translate" spellcheck="false">
+            </div>
+            <div class="row2"><button type="button" id="tl-url-save">保存</button><span class="msg" id="tl-url-msg"></span></div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+      </div>
+      <p class="help svc-note">开启多个时的使用顺序：浏览器内置 AI（本地、免费）→ AI 大模型 → DeepL → 微软 → 谷歌 → Mtrans，前一个翻不了的才交给下一个；某个服务连续失败会暂停一分钟再试。</p>
+      <h3>AI 翻译服务</h3>
+      <div class="card" id="ai-list">
+        <div class="svc-wrap" data-svc="openai">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="11" height="11" rx="2.5"/><path d="M8 2.5v2M12 2.5v2M8 15.5v2M12 15.5v2M2.5 8h2M2.5 12h2M15.5 8h2M15.5 12h2"/><circle cx="10" cy="10" r="1.6"/></svg></span>
+            <b class="nm">OpenAI 兼容</b>
+            <span class="ds">大模型翻译：OpenAI、DeepSeek、OpenRouter、Ollama 等兼容接口</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用OpenAI 兼容"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="item form">
+              <div class="t"><label for="ai-preset">预设</label><small>选择后自动填入地址和模型</small></div>
+              <select id="ai-preset" aria-label="预设"><option value="">请选择…</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter</option><option value="ollama">Ollama（本地）</option><option value="custom">自定义</option></select>
+            </div>
+            <div class="item form">
+              <div class="t"><label for="ai-openai-url">接口地址</label><small>以 /v1 结尾，不含 /chat/completions</small></div>
+              <input id="ai-openai-url" type="text" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1">
+            </div>
+            <div class="item form">
+              <div class="t"><label for="ai-openai-key">API Key</label><small>本地模型（如 Ollama）可留空</small></div>
+              <input id="ai-openai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+            </div>
+            <div class="item form">
+              <div class="t"><label for="ai-openai-model">模型</label><small>如 gpt-4o-mini、deepseek-chat</small></div>
+              <input id="ai-openai-model" type="text" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
+            </div>
+            <div class="hint">Ollama 需要允许扩展访问：启动时设置环境变量 OLLAMA_ORIGINS=chrome-extension://*</div>
+            <div class="row2"><button type="button" id="ai-openai-save">保存</button><span class="msg" id="ai-openai-msg"></span></div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="claude">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><rect x="1.5" y="1.5" width="17" height="17" rx="4.5" fill="#d97757"/><path d="M10 4.8v10.4M5.5 7.4l9 5.2M14.5 7.4l-9 5.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <b class="nm">Claude</b>
+            <span class="ds">Anthropic Claude 大模型翻译，需要 API Key</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用Claude"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="item form">
+              <div class="t"><label for="ai-claude-key">API Key</label><small>来自 console.anthropic.com</small></div>
+              <input id="ai-claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+            </div>
+            <div class="item form">
+              <div class="t"><label for="ai-claude-model">模型</label><small>翻译推荐用小而快的模型</small></div>
+              <input id="ai-claude-model" type="text" autocomplete="off" spellcheck="false" placeholder="claude-haiku-5-5">
+            </div>
+            <div class="row2"><button type="button" id="ai-claude-save">保存</button><span class="msg" id="ai-claude-msg"></span></div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="svc-wrap" data-svc="gemini">
+          <div class="item svc">
+            <span class="ico"><svg viewBox="0 0 20 20"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#4b6fe8"/><path d="M10 3.8c.5 3.4 2.8 5.7 6.2 6.2-3.4.5-5.7 2.8-6.2 6.2-.5-3.4-2.8-5.7-6.2-6.2 3.4-.5 5.7-2.8 6.2-6.2z" fill="#fff"/></svg></span>
+            <b class="nm">Gemini</b>
+            <span class="ds">Google Gemini 大模型翻译，需要 API Key</span>
+            <div class="act">
+              <label class="sw"><input type="checkbox" aria-label="启用Gemini"><i></i></label>
+              <button type="button" class="ghost svc-test"><svg viewBox="0 0 16 16"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2"/></svg>测试</button>
+              <button type="button" class="ghost svc-edit"><svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5 14H2v-3z"/></svg>编辑</button>
+            </div>
+          </div>
+          <div class="svc-more" hidden>
+            <div class="item form">
+              <div class="t"><label for="ai-gemini-key">API Key</label><small>来自 Google AI Studio</small></div>
+              <input id="ai-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+            </div>
+            <div class="item form">
+              <div class="t"><label for="ai-gemini-model">模型</label><small>翻译推荐用 Flash 系列</small></div>
+              <input id="ai-gemini-model" type="text" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash">
+            </div>
+            <div class="row2"><button type="button" id="ai-gemini-save">保存</button><span class="msg" id="ai-gemini-msg"></span></div>
+          </div>
+          <pre class="svc-out"></pre>
+        </div>
+        <div class="item form">
+          <div class="t"><label for="ai-prompt">额外提示词</label><small>可选。术语表、翻译风格等，附加到所有 AI 翻译的指令里</small></div>
+          <textarea id="ai-prompt" rows="3" spellcheck="false" placeholder="例如：人名保留英文；Token 译为「词元」；语气偏口语化"></textarea>
+        </div>
+        <div class="foot"><span class="msg" id="ai-pmsg"></span><button type="button" id="ai-psave">保存</button></div>
+      </div>
+      <p class="help svc-note">AI 服务的 API Key 只保存在本机，不会同步，也不会包含在导出的设置里。开启后，AI 翻译优先于机器翻译；翻不了的内容再交给后面的服务。</p>
+
+      <h3>语言</h3>
+      <div class="card">
         <div class="item form">
           <div class="t"><label for="tl-from">源语言</label><small>auto 自动检测</small></div>
           <input id="tl-from" placeholder="auto" spellcheck="false">
         </div>
         <div class="item form">
-          <div class="t"><label for="tl-target">目标语言</label><small>如 zh-CN、en、ja</small></div>
+          <div class="t"><label for="tl-target">目标语言</label><small>如 zh-CN、en、ja，所有翻译服务共用</small></div>
           <input id="tl-target" placeholder="zh-CN" spellcheck="false">
         </div>
-        <div class="item"><div id="tout"></div></div>
-        <div class="foot"><span class="msg" id="tmsg"></span><button type="button" id="ttest" class="ghost">测试连接</button><button id="tsave">保存</button></div>
+        <div class="foot"><span class="msg" id="tmsg"></span><button id="tsave">保存</button></div>
       </div>
 
       <h3>译文显示</h3>
@@ -141,6 +337,8 @@
             <select id="tr-style" aria-label="样式">
               <option value="quote">引用</option>
               <option value="block">底色块</option>
+              <option value="dotbox">点状边框</option>
+              <option value="dotline">点状下划线</option>
               <option value="plain">无装饰</option>
             </select>
           </div>
@@ -168,6 +366,38 @@
         <div class="foot"><span class="msg" id="trmsg"></span><button type="button" id="tr-def" class="ghost">恢复默认</button></div>
       </div>
 
+      <h3>字幕样式</h3>
+      <div class="card">
+        <div class="item">
+          <div id="yts-stage"><div id="yts-box"><div id="yts-t">这是译文字幕效果预览</div></div><div id="yts-box2"><div id="yts-o">This is the original subtitle</div></div></div>
+        </div>
+        <div class="item row ys">
+          <div class="t"><b>原文文字</b></div>
+          <div class="ctl ys-ctl">
+            <input type="color" id="yts-oc" aria-label="原文文字颜色" title="原文文字颜色">
+            <span class="ys-l">大小</span><input type="number" id="yts-os" class="ys-num" min="10" max="80" step="1" aria-label="大小">
+            <span class="ys-l">粗细</span><select id="yts-ow" class="ys-w" aria-label="粗细"><option>300</option><option>400</option><option>500</option><option>600</option><option>700</option></select>
+          </div>
+        </div>
+        <div class="item row ys">
+          <div class="t"><b>译文文字</b></div>
+          <div class="ctl ys-ctl">
+            <input type="color" id="yts-tc" aria-label="译文文字颜色" title="译文文字颜色">
+            <span class="ys-l">大小</span><input type="number" id="yts-ts" class="ys-num" min="10" max="80" step="1" aria-label="大小">
+            <span class="ys-l">粗细</span><select id="yts-tw" class="ys-w" aria-label="粗细"><option>300</option><option>400</option><option>500</option><option>600</option><option>700</option></select>
+          </div>
+        </div>
+        <div class="item row ys">
+          <div class="t"><b>背景</b><small>字幕框的背景颜色与透明度</small></div>
+          <div class="ctl ys-ctl">
+            <input type="color" id="yts-bg" aria-label="背景颜色" title="背景颜色">
+            <span class="ys-l">透明度</span><input type="range" id="yts-ba" min="0" max="100" step="5" aria-label="背景透明度"><span class="ys-v" id="yts-bav"></span>
+          </div>
+        </div>
+        <div class="foot"><span class="msg" id="yts-msg"></span><button type="button" id="yts-def" class="ghost">恢复默认</button></div>
+      </div>
+      <p class="help svc-note">大小以 1000 像素宽的播放器为准，播放器放大或全屏时会等比例放大；原文是 YouTube 自己的字幕，开启字幕翻译后才会应用这里的样式。</p>
+
       <h3>快捷键与字幕</h3>
       <div class="card">
         <div class="item row">
@@ -181,11 +411,15 @@
           </div>
         </div>
         <div class="item row">
+          <div class="t"><b>划词翻译按钮</b><small>框选文字后在旁边显示翻译按钮，点击后在选区旁显示译文（和右键「快捷搜索 → 翻译」一样）</small></div>
+          <div class="ctl"><label class="sw"><input type="checkbox" id="sel-btn" aria-label="划词翻译按钮"><i></i></label><span class="msg" id="selmsg"></span></div>
+        </div>
+        <div class="item row">
           <div class="t"><b>段落翻译快捷键</b><small>点击后按下新的按键，Esc 取消，自动保存</small></div>
           <div class="ctl"><button type="button" class="key" id="tk-key"></button></div>
         </div>
         <div class="item row">
-          <div class="t"><b>YouTube 字幕翻译</b><small>开启字幕（CC）后自动翻译；双语显示在原字幕上方，仅译文会隐藏原字幕</small></div>
+          <div class="t"><b>YouTube 字幕翻译</b><small>开启字幕（CC）后自动翻译，整条字幕提前翻译、按播放进度显示，倍速和拖动进度条都不受影响；双语显示在原字幕上方，仅译文会隐藏原字幕</small></div>
           <div class="ctl">
             <select id="yt-mode" aria-label="YouTube 字幕翻译">
               <option value="bilingual">双语</option>

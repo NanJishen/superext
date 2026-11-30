@@ -124,6 +124,26 @@ html.panel #list{max-height:calc(100vh - 110px)}
 #px-res{padding:6px 4px 0;font-size:12px;line-height:1.5;word-break:break-all}
 #px-res:empty{display:none}
 #px-res .r3{color:#b06000}
+/* ---------- 翻译标签页 ---------- */
+#tr{margin-top:2px}
+#tr[hidden]{display:none}
+#tr-page{flex:none;width:auto;min-width:84px;height:28px;margin:0;padding:0 12px;white-space:nowrap}
+#tr-st{padding:0 4px 6px;font-size:12px;color:var(--sub)}
+#tr-st:empty{display:none}
+#tr-st.err{color:var(--err)}
+.trrow{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 4px}
+.trl{flex:none;width:92px;color:var(--sub);font-size:12.5px}
+.trrow .sel{flex:1}
+.trrow .sel select{height:28px;line-height:28px}
+.trrow .alsw{margin-left:auto;height:28px}
+.trseg{display:flex;flex:1;gap:3px;min-width:0}
+.trseg .chip{flex:1;padding:0 4px;height:28px;white-space:nowrap}
+.trh{margin-top:8px}
+#tr-svc{display:flex;flex-wrap:wrap;gap:5px}
+#tr-svc .chip{flex:none;height:26px;padding:0 10px 0 8px;border:1px solid var(--line);background:transparent;color:var(--sub);display:inline-flex;align-items:center;gap:6px}
+#tr-svc .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--line)}
+#tr-svc .chip.on{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:var(--fill);color:var(--text);font-weight:400}
+#tr-svc .chip.on::before{background:var(--acc)}
 /* ---------- 闹钟标签页 ---------- */
 #al{margin-top:2px}
 #al[hidden]{display:none}

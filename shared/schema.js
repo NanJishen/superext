@@ -13,6 +13,9 @@ const XL_SCHEMA = {
     translateKey: { backup: true, note: '翻译段落快捷键' },
     translateMode: { backup: true, note: '翻译段落触发方式' },
     ytMode: { backup: true, note: 'YouTube 字幕翻译模式' },
+    ytStyle: { backup: true, note: 'YouTube 字幕样式（原文 / 译文的颜色、大小、粗细，背景）' },
+    selTrBtn: { backup: true, note: '划词翻译按钮开关' },
+    trSites: { backup: true, note: '总是自动翻译的网站列表' },
     hiddenExts: { backup: true, note: '弹出菜单里隐藏的扩展' },
     trMode: { backup: true, note: '译文显示：方式' },
     trStyle: { backup: true, note: '译文显示：样式' },
@@ -22,7 +25,10 @@ const XL_SCHEMA = {
     newtabUrl: { note: '新标签页网址（导出时从 localStorage 读取，单独处理）' },
   },
   local: {
-    mtransCfg: { backup: true, note: '翻译接口设置' },
+    mtransCfg: { backup: true, note: '翻译接口设置（Mtrans 地址、源语言、目标语言）' },
+    trServices: { backup: true, note: '翻译服务开关（微软 / 谷歌 / 浏览器内置 AI / DeepL / Mtrans / AI 大模型）' },
+    ytServices: { backup: true, note: '视频字幕使用的翻译服务开关（不存在时沿用 trServices）' },
+    aiCfg: { secret: true, note: 'AI 翻译服务设置（含 API 密钥），只存本机，不备份' },
     proxyCfg: { backup: true, note: '代理设置（服务器、规则）' },
     proxyGeo: { note: '代理规则库数据，体积大，不备份，导入后重新下载' },
     linkdingToken: { secret: true, note: 'Linkding API 令牌，只存本机，不备份' },
@@ -32,6 +38,7 @@ const XL_SCHEMA = {
   },
   session: {
     batchState: { note: '翻译接口是否支持批量（后台休眠后保留）' },
+    trCache: { note: '译文缓存（后台休眠后保留）' },
     'pb:': { prefix: true, note: '页面检测记录，键为 pb:<标签页 id>' },
   },
 };

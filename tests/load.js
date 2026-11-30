@@ -10,7 +10,7 @@ const names = [
   'xlOrigins', 'xlProxyCfg', 'xlIp4', 'xlSuffixHit', 'xlInRanges', 'xlRoute', 'xlAscii', 'xlCidr', 'xlMergeRanges',
   'xlParseServers', 'xlParseRules', 'xlParseGeoList', 'xlProxyFixed', 'xlProxyCompile', 'xlNormHost',
   'xlProxyLookup', 'xlProxyOrigins', 'xlGeoUrl', 'xlGeoSources', 'XL_PROXY_SOURCES', 'XL_PROXY_DEFAULT',
-  'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'xlTrCss', 'xlTranslateCfg', 'xlIsTargetText', 'xlDecode', 'xlClock',
+  'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'XL_TR_STYLES', 'xlTrCss', 'xlTranslateCfg', 'XL_TR_SERVICES', 'xlTrServices', 'XL_TRANSLATE', 'xlAiCfg', 'xlYtStyle', 'xlYtBg', 'xlBiLang', 'xlIsTargetText', 'xlDecode', 'xlClock',
 ];
 
 module.exports = new Function(`${src}\nreturn { ${names.join(', ')} };`)();

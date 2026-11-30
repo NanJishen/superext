@@ -1,6 +1,6 @@
 // 后台脚本（Service Worker）：
 //   · 首次安装时打开设置页；右键菜单：框选文字时是「快捷搜索」（含「翻译」），否则是「翻译此页」
-//   · 网页翻译：按需注入 content/translate.js；翻译请求由 translate-service.js 转发给 Mtrans 接口
+//   · 网页翻译：按需注入 content/translate.js；翻译请求由 translate-service.js 转给各翻译服务；「总是翻译」的网站加载完自动翻译
 //   · Linkding 快捷键：通过 API 保存当前页面，结果显示在图标角标上
 //   · 消息路由：文件末尾的 ROUTES 表
 //   · 其他模块（importScripts）：translate-service.js 翻译服务，dark-registry.js 深色网站注册，
@@ -57,6 +57,13 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 async function sendTranslate(tabId, msg, frameId) {
   const target = frameId === undefined ? { tabId, allFrames: true } : { tabId, frameIds: [frameId] };
   try {
+    // translate.js 依赖 shared.js；没有它的框架（扩展刚更新/重载前就已打开的页面、about:blank 或 srcdoc 子框架等）先补注入，
+    // 否则会报「xlTrCfg is not defined」。已有 shared.js 的框架不能重复注入（顶层 const 会重复声明报错），所以先探测
+    const probe = await chrome.scripting.executeScript({ target, func: () => typeof xlTrCfg === 'function' });
+    const missing = probe.filter((r) => !r.result).map((r) => r.frameId);
+    if (missing.length) {
+      await chrome.scripting.executeScript({ target: { tabId, frameIds: missing }, files: ['shared/shared.js'] });
+    }
     await chrome.scripting.executeScript({ target, files: ['content/translate.js'] });
   } catch (e) {
     return;
@@ -84,6 +91,20 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     index: tab ? tab.index + 1 : undefined, // 紧挨当前标签页打开
     openerTabId: tab ? tab.id : undefined,
   });
+});
+
+// 「总是翻译」的网站（弹出菜单翻译页里开关）：页面加载完成后自动翻译。页面里已经翻译过则不会重复处理
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== 'complete' || !/^https?:/i.test((tab && tab.url) || '')) return;
+  const { trSites } = await chrome.storage.sync.get('trSites').catch(() => ({}));
+  if (!Array.isArray(trSites) || !trSites.length) return;
+  let host;
+  try {
+    host = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch (e) {
+    return;
+  }
+  if (trSites.some((d) => typeof d === 'string' && (host === d || host.endsWith('.' + d)))) sendTranslate(tabId, { type: XL_MSG.TRANSLATE_AUTO });
 });
 
 /* ---------- Linkding 快捷键：通过 API 直接保存当前页面 ---------- */
@@ -129,11 +150,22 @@ const ROUTES = {
   // 快捷键由 content.js 在有焦点的框架里检测；这里按需注入 translate.js 并广播给所有框架，由鼠标所在的框架来翻译段落
   [XL_MSG.HOTKEY]: { run: (m, s) => void (s.tab && sendTranslate(s.tab.id, { type: XL_MSG.TRANSLATE_PARA })) },
 
+  // 划词翻译按钮：由选中文字所在的框架显示译文气泡（和右键菜单「翻译」一样）
+  [XL_MSG.SELBTN]: {
+    run: (m, s) => {
+      const text = typeof m.text === 'string' ? m.text.trim().slice(0, 5000) : '';
+      if (text && s.tab) void sendTranslate(s.tab.id, { type: XL_MSG.TRANSLATE_SELECTION, text }, s.frameId || 0);
+    },
+  },
+
+  // 弹出菜单「翻译此页 / 显示原文」
+  [XL_MSG.TRANSLATE_TAB]: { own: true, run: (m) => void (Number.isInteger(m.tabId) && sendTranslate(m.tabId, { type: XL_MSG.TRANSLATE_TOGGLE })) },
+
   [XL_MSG.TRANSLATE_INFO]: { run: () => xlLoadTranslateCfg().then((c) => ({ target: c.target })), fail: () => ({ target: '' }) },
-  [XL_MSG.TRANSLATE]: { run: (m) => translate(m.texts).then((r) => ({ ok: true, ...r })) },
+  [XL_MSG.TRANSLATE]: { run: (m) => translate(m.texts, m.scope).then((r) => ({ ok: true, ...r })) },
   [XL_MSG.TRANSLATE_TEST]: {
     own: true,
-    run: (m) => runTest(xlTranslateCfg(m.cfg)).then((lines) => ({ ok: true, lines })),
+    run: (m) => runTest(xlTranslateCfg(m.cfg), m.service, m.ai).then((lines) => ({ ok: true, lines })),
     fail: (e) => ({ ok: false, lines: ['✗ ' + e.message] }),
   },
 
