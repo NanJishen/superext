@@ -15,7 +15,6 @@ const XL_SCHEMA = {
     ytMode: { backup: true, note: 'YouTube 字幕翻译模式' },
     ytStyle: { backup: true, note: 'YouTube 字幕样式（原文 / 译文的颜色、大小、粗细，背景）' },
     selTrBtn: { backup: true, note: '划词翻译按钮开关' },
-    trSites: { backup: true, note: '总是自动翻译的网站列表' },
     hiddenExts: { backup: true, note: '弹出菜单里隐藏的扩展' },
     trMode: { backup: true, note: '译文显示：方式' },
     trStyle: { backup: true, note: '译文显示：样式' },

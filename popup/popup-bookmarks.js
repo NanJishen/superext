@@ -9,12 +9,15 @@ function favicon(url) {
   return img;
 }
 
-function openUrl(url, e) {
+// newTab：在新标签页里打开（Linkding 书签用）；否则替换当前标签页（浏览器书签栏）。
+// Ctrl / Cmd / 中键 = 在后台新标签页打开，并保持弹窗，方便连续打开
+function openUrl(url, e, newTab = false) {
   if (e && (e.ctrlKey || e.metaKey || e.button === 1)) {
     chrome.tabs.create({ url, active: false });
-    return; // 后台打开时保持弹窗，方便连续打开
+    return;
   }
-  chrome.tabs.update({ url });
+  if (newTab) chrome.tabs.create({ url });
+  else chrome.tabs.update({ url });
   window.close();
 }
 

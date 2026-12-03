@@ -7,9 +7,7 @@ const XL_MSG = Object.freeze({
   TRANSLATE_INFO: 'xl-translate-info',
   TRANSLATE_TEST: 'xl-translate-test',
   TRANSLATE_TOGGLE: 'xl-translate-toggle',
-  TRANSLATE_TAB: 'xl-translate-tab',     // 弹出菜单 → 后台：翻译 / 恢复指定标签页
-  TRANSLATE_STATE: 'xl-translate-state', // 弹出菜单 → 页面：询问整页翻译的状态
-  TRANSLATE_AUTO: 'xl-translate-auto',   // 后台 → 页面：「总是翻译」的网站加载完后自动翻译
+  TRANSLATE_TAB: 'xl-translate-tab', // 弹出菜单 → 后台：翻译 / 恢复指定标签页
   TRANSLATE_SELECTION: 'xl-translate-selection',
   TRANSLATE_PARA: 'xl-translate-para',
   HOTKEY: 'xl-hotkey',

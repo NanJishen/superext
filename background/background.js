@@ -1,6 +1,6 @@
 // 后台脚本（Service Worker）：
 //   · 首次安装时打开设置页；右键菜单：框选文字时是「快捷搜索」（含「翻译」），否则是「翻译此页」
-//   · 网页翻译：按需注入 content/translate.js；翻译请求由 translate-service.js 转给各翻译服务；「总是翻译」的网站加载完自动翻译
+//   · 网页翻译：按需注入 content/translate.js；翻译请求由 translate-service.js 转给各翻译服务
 //   · Linkding 快捷键：通过 API 保存当前页面，结果显示在图标角标上
 //   · 消息路由：文件末尾的 ROUTES 表
 //   · 其他模块（importScripts）：translate-service.js 翻译服务，dark-registry.js 深色网站注册，
@@ -93,20 +93,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   });
 });
 
-// 「总是翻译」的网站（弹出菜单翻译页里开关）：页面加载完成后自动翻译。页面里已经翻译过则不会重复处理
-chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (info.status !== 'complete' || !/^https?:/i.test((tab && tab.url) || '')) return;
-  const { trSites } = await chrome.storage.sync.get('trSites').catch(() => ({}));
-  if (!Array.isArray(trSites) || !trSites.length) return;
-  let host;
-  try {
-    host = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '');
-  } catch (e) {
-    return;
-  }
-  if (trSites.some((d) => typeof d === 'string' && (host === d || host.endsWith('.' + d)))) sendTranslate(tabId, { type: XL_MSG.TRANSLATE_AUTO });
-});
-
 /* ---------- Linkding 快捷键：通过 API 直接保存当前页面 ---------- */
 // 结果显示在工具栏图标的角标上：✓ 已保存，= 之前已收藏过（不重复保存），! 失败（鼠标悬停图标可看原因）
 function flash(tabId, text, color, tip) {
@@ -158,7 +144,7 @@ const ROUTES = {
     },
   },
 
-  // 弹出菜单「翻译此页 / 显示原文」
+  // 弹出菜单仪表盘里的「翻译」按钮（翻译 / 恢复当前页）
   [XL_MSG.TRANSLATE_TAB]: { own: true, run: (m) => void (Number.isInteger(m.tabId) && sendTranslate(m.tabId, { type: XL_MSG.TRANSLATE_TOGGLE })) },
 
   [XL_MSG.TRANSLATE_INFO]: { run: () => xlLoadTranslateCfg().then((c) => ({ target: c.target })), fail: () => ({ target: '' }) },

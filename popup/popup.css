@@ -13,7 +13,6 @@ body{width:320px;padding:8px}
 .ic.on{background:var(--fill);color:var(--acc)}
 .ic:disabled{opacity:.4;cursor:default}
 .ic:disabled:hover{background:transparent}
-#ld{color:var(--acc)}
 .rgt{margin-left:auto;display:flex;gap:2px}
 .ic[hidden]{display:none}
 /* 侧边栏模式（panel.html 用 iframe 加载本页）：宽度跟随侧边栏 */
@@ -54,6 +53,8 @@ html.panel #list{max-height:calc(100vh - 110px)}
 .chip{height:26px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:inherit;cursor:pointer}
 .chip:hover{background:var(--hover)}
 .chip.on{background:var(--fill);color:var(--acc);font-weight:500}
+.chip:disabled{opacity:.4;cursor:default}
+.chip:disabled:hover{background:transparent}
 .chip:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .ldi{position:relative;align-items:flex-start}
 .ldi>img{margin-top:2px}
@@ -100,7 +101,6 @@ html.panel #list{max-height:calc(100vh - 110px)}
 .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* ---------- 代理标签页 ---------- */
 #px{margin-top:2px}
-#px[hidden]{display:none}
 #px-seg{display:flex;align-items:center;gap:4px;margin:0 0 6px}
 /* 下拉框：去掉原生箭头，用自绘的箭头（跟随主题色），箭头距右边缘固定 8px */
 .sel{position:relative;flex:1;min-width:0}
@@ -124,29 +124,15 @@ html.panel #list{max-height:calc(100vh - 110px)}
 #px-res{padding:6px 4px 0;font-size:12px;line-height:1.5;word-break:break-all}
 #px-res:empty{display:none}
 #px-res .r3{color:#b06000}
-/* ---------- 翻译标签页 ---------- */
-#tr{margin-top:2px}
-#tr[hidden]{display:none}
-#tr-page{flex:none;width:auto;min-width:84px;height:28px;margin:0;padding:0 12px;white-space:nowrap}
-#tr-st{padding:0 4px 6px;font-size:12px;color:var(--sub)}
-#tr-st:empty{display:none}
-#tr-st.err{color:var(--err)}
-.trrow{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 4px}
-.trl{flex:none;width:92px;color:var(--sub);font-size:12.5px}
-.trrow .sel{flex:1}
-.trrow .sel select{height:28px;line-height:28px}
-.trrow .alsw{margin-left:auto;height:28px}
-.trseg{display:flex;flex:1;gap:3px;min-width:0}
-.trseg .chip{flex:1;padding:0 4px;height:28px;white-space:nowrap}
-.trh{margin-top:8px}
-#tr-svc{display:flex;flex-wrap:wrap;gap:5px}
-#tr-svc .chip{flex:none;height:26px;padding:0 10px 0 8px;border:1px solid var(--line);background:transparent;color:var(--sub);display:inline-flex;align-items:center;gap:6px}
-#tr-svc .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--line)}
-#tr-svc .chip.on{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:var(--fill);color:var(--text);font-weight:400}
-#tr-svc .chip.on::before{background:var(--acc)}
+/* ---------- 仪表盘：上面是代理，下面是闹钟 ---------- */
+#db{max-height:540px;overflow-y:auto;margin:0 -4px;padding:2px 4px 0}
+#db[hidden]{display:none}
+#db::-webkit-scrollbar{width:6px}
+#db::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+html.panel #db{max-height:calc(100vh - 56px)}
+#al{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 /* ---------- 闹钟标签页 ---------- */
 #al{margin-top:2px}
-#al[hidden]{display:none}
 .alrow{display:flex;align-items:center;gap:6px;margin:0 0 6px}
 #al .sel select{height:30px;line-height:30px}
 #al-time,#al-label{display:block;min-width:0;height:30px;padding:0 10px;border:0;border-radius:6px;background:var(--fill);color:var(--text);font:inherit;outline:none}

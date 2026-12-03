@@ -149,11 +149,11 @@ function ldItem(b) {
   addBtn('del', '删除');
   d.append(acts);
 
-  d.onclick = (e) => { if (!e.target.closest('.acts')) openUrl(b.url, e); };
+  d.onclick = (e) => { if (!e.target.closest('.acts')) openUrl(b.url, e, true); };
   d.onauxclick = (e) => {
-    if (e.button === 1) { e.preventDefault(); openUrl(b.url, e); }
+    if (e.button === 1) { e.preventDefault(); openUrl(b.url, e, true); }
   };
-  d.onkeydown = (e) => { if (e.key === 'Enter' && e.target === d) openUrl(b.url, e); };
+  d.onkeydown = (e) => { if (e.key === 'Enter' && e.target === d) openUrl(b.url, e, true); };
   return d;
 }
 
@@ -255,6 +255,7 @@ async function openSheet() {
   S.dirty = false;
   sheetOpen = true;
   sheet.hidden = false;
+  $('db').hidden = true;
   list.hidden = true;
   chips.hidden = true;
   q.hidden = true;
@@ -306,8 +307,7 @@ async function openSheet() {
 function closeSheet() {
   sheetOpen = false;
   sheet.hidden = true;
-  list.hidden = false;
-  q.hidden = mode !== 'bm';
+  applyView();
   render();
 }
 

@@ -1,5 +1,5 @@
 // 网页翻译（由后台按需注入）：
-//   · 右键菜单「翻译此页」（或弹出菜单翻译页的按钮）翻译整页，再次触发则恢复原文；「总是翻译」的网站加载完自动翻译
+//   · 右键菜单「翻译此页」（或弹出菜单仪表盘里的「翻译」按钮）翻译整页，再次触发则恢复原文
 //   · 快捷键（默认双击右 Shift）：有框选文字时和右键「翻译」一样弹出译文气泡；没有选区时翻译鼠标所在的段落，再按一次恢复该段
 //   · 右键菜单「快捷搜索 → 翻译」翻译选中的文字，在选区旁显示译文气泡
 // 译文显示方式可在设置页选择：保留原文、译文以引用样式显示在下方（默认），或直接替换原文。
@@ -632,13 +632,9 @@
     placeBubble(rect);
   }
 
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((msg) => {
     if (!msg) return;
     if (msg.type === XL_MSG.TRANSLATE_TOGGLE) toggle();
-    else if (msg.type === XL_MSG.TRANSLATE_STATE) sendResponse({ state }); // 弹出菜单询问：idle 未翻译 / busy 翻译中 / done 已翻译
-    else if (msg.type === XL_MSG.TRANSLATE_AUTO) {
-      if (state === 'idle') toggle(); // 「总是翻译」的网站：只在还没翻译时触发，不会把已翻译的页面恢复成原文
-    }
     else if (msg.type === XL_MSG.TRANSLATE_PARA) {
       // 有框选文字时和右键菜单的「翻译」一致：在选区旁弹出译文气泡；没有选区才翻译鼠标所在的段落
       const sel = String(getSelection() || '').trim();

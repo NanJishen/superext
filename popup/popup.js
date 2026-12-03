@@ -2,7 +2,7 @@
 /* ---------- 标签切换与书签搜索（搜索框只在书签页显示） ---------- */
 function render() {
   chips.hidden = !(mode === 'bm' && LD.on && !sheetOpen);
-  if (mode === 'tr' || mode === 'px' || mode === 'al') return (list.innerHTML = ''); // 翻译页、代理页、闹钟页是独立的面板，不用列表
+  if (mode === 'db') return (list.innerHTML = ''); // 仪表盘是独立的面板，不用列表
   if (mode === 'ext') return renderExts();
   if (LD.on) return renderLinkding();
   if (!LD.loaded) return (list.innerHTML = '');
@@ -13,22 +13,23 @@ function updatePlaceholder() {
   q.placeholder = LD.on ? (LD.filter === 'tags' ? '搜索标签' : '搜索 Linkding（支持 #标签）') : '搜索书签栏';
 }
 
+// 当前模式该显示哪些区域：仪表盘只显示自己的面板，书签 / 扩展显示列表；搜索框只在书签页显示
+function applyView() {
+  $('db').hidden = mode !== 'db';
+  list.hidden = mode === 'db';
+  q.hidden = mode !== 'bm';
+}
+
 function setMode(m) {
   if (sheetOpen) closeSheet();
   mode = m;
-  localStorage.setItem('mode', m);
   tabBtns.forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-  // 翻译页、代理页、闹钟页：只显示各自的面板，隐藏列表；搜索框只在书签页显示
-  $('tr').hidden = m !== 'tr';
-  $('px').hidden = m !== 'px';
-  $('al').hidden = m !== 'al';
-  list.hidden = m === 'tr' || m === 'px' || m === 'al';
-  q.hidden = m !== 'bm';
+  applyView();
   updatePlaceholder();
   q.value = '';
   render();
   if (m === 'bm') q.focus();
-  document.dispatchEvent(new CustomEvent('popup:mode', { detail: m })); // 通知各标签页脚本（如翻译页、代理页）
+  document.dispatchEvent(new CustomEvent('popup:mode', { detail: m })); // 通知各标签页脚本（如仪表盘）
 }
 tabBtns.forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
 
@@ -100,7 +101,7 @@ ldConfig()
     LD.cfg = cfg;
     LD.on = cfg.ready;
     LD.loaded = true;
-    tabBtns[0].title = LD.on ? '书签（Linkding）' : '书签栏';
+    tabBtns.find((b) => b.dataset.m === 'bm').title = LD.on ? '书签（Linkding）' : '书签栏';
     updatePlaceholder();
     if (mode === 'bm') render();
   })

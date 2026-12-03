@@ -137,7 +137,6 @@
     INCOMPLETE_CHUNKED_ENCODING: '传输中断', ACCESS_DENIED: '访问被拒绝', FAILED: '加载失败',
   };
   const pbGo = $('pb-go');
-  const pbOff = $('pb-off');
   const pbCopy = $('pb-copy');
   const pbSum = $('pb-sum');
   const pbList = $('pb-list');
@@ -276,10 +275,15 @@
     }
   }
 
+  // 检测是个开关：激活（高亮）= 正在记录，再点一次停止
+  function pbSetOn(on) {
+    pbGo.classList.toggle('on', on);
+    pbGo.setAttribute('aria-pressed', String(on));
+  }
+
   async function pbRun() {
     if (pbBusy) return;
     pbBusy = true;
-    pbGo.disabled = true;
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       await loadGeo();
@@ -288,6 +292,7 @@
         return pbMsg('需要允许访问网站，才能记录页面的请求结果', 'err');
       }
       await chrome.runtime.sendMessage({ type: XL_MSG.PROBE_SET, on: true });
+      pbSetOn(true);
       pbClear();
       rssClear();
       // 先检测 RSS：必须在刷新前读取页面；页面没有声明订阅源时再试探常见地址（最多等几秒）
@@ -304,13 +309,10 @@
       await chrome.tabs.reload(tab.id, { bypassCache: true });
       await pbWait(tab.id);
       if (pbHosts.length && pbList.scrollIntoView) pbList.scrollIntoView({ block: 'nearest' }); // 失败域名在弹窗下方时，自动滚到可见位置
-      pbGo.textContent = '重新检测';
-      pbOff.hidden = false;
     } catch (e) {
       pbMsg('检测失败：' + e.message, 'err');
     } finally {
       pbBusy = false;
-      pbGo.disabled = false;
     }
   }
 
@@ -399,7 +401,7 @@
     }
   }
 
-  pbGo.onclick = pbRun;
+  pbGo.onclick = () => (pbGo.classList.contains('on') ? pbStop() : pbRun());
 
   /* ---------- 解除右键 / 复制限制：在页面自身环境（MAIN）里运行，才能压住页面的事件处理 ---------- */
   // 注意：这个函数会被序列化后注入页面，必须自包含，不能引用外面的变量
@@ -440,6 +442,15 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
+  // 翻译当前页（和右键菜单「翻译此页」一样；再点一次恢复原文）
+  const pbTranslate = $('pb-translate');
+  pbTranslate.onclick = async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !/^https?:/i.test(tab.url || '')) return pbMsg('当前页面不是普通网页，无法翻译', 'err');
+    await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE_TAB, tabId: tab.id }).catch(() => {});
+    if (!inPanel) window.close(); // 关掉弹窗，页面上会显示翻译进度（侧边栏里不用关）
+  };
+
   const pbUnlock = $('pb-unlock');
   pbUnlock.onclick = async () => {
     pbUnlock.disabled = true;
@@ -461,14 +472,14 @@
       setTimeout(() => (pbCopy.textContent = '复制域名'), 1000);
     }).catch(() => {});
   };
-  pbOff.onclick = async () => {
+  async function pbStop() {
+    if (pbBusy) return;
     await chrome.runtime.sendMessage({ type: XL_MSG.PROBE_SET, on: false }).catch(() => {});
     pbClear();
     rssClear();
     pbMsg('');
-    pbOff.hidden = true;
-    pbGo.textContent = '检测';
-  };
+    pbSetOn(false);
+  }
 
   // 打开弹出菜单时，如果记录是开着的，直接显示当前标签页已有的结果；否则显示用法提示
   async function pbInit() {
@@ -477,8 +488,7 @@
       const { on, rec } = await pbFetch(tab.id);
       if (!on) return;
       await loadGeo();
-      pbOff.hidden = false;
-      pbGo.textContent = '重新检测';
+      pbSetOn(true);
       pbNote.textContent = '';
       if (!pbRender(rec)) pbNote.textContent = '记录已开启：刷新页面后，这里会列出加载失败的域名';
     } catch (e) {}
@@ -499,8 +509,8 @@
       const u = new URL(tab.url);
       if (/^https?:$/.test(u.protocol) && !hostIn.value) hostIn.value = u.hostname;
     } catch (e) {}
-    if (!$('px').hidden) test();
-    document.addEventListener('popup:mode', (e) => e.detail === 'px' && test()); // 切到代理页时才测试
+    if (!$('db').hidden) test();
+    document.addEventListener('popup:mode', (e) => e.detail === 'db' && test()); // 切到仪表盘时才测试
     pbInit();
   })();
 })();

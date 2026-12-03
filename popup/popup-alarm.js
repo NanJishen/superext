@@ -208,6 +208,6 @@
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === 'local' && (c.alarmList || c.alarmOn) && editId === null) load();
   });
-  setInterval(() => !$('al').hidden && editId === null && draw(), 30000); // 只刷新「还剩多久」；面板隐藏时不做任何事
+  setInterval(() => !$('db').hidden && editId === null && draw(), 30000); // 只刷新「还剩多久」；仪表盘隐藏时不做任何事
   load();
 })();
