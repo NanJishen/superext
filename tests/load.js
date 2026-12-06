@@ -4,13 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const src = ['shared/shared.js', 'shared/schema.js', 'shared/proxy-core.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+const src = ['shared/shared.js', 'shared/schema.js', 'shared/proxy-core.js', 'shared/yt-subtitle.js', 'shared/tr-markup.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
 
 const names = [
   'xlOrigins', 'xlProxyCfg', 'xlIp4', 'xlSuffixHit', 'xlInRanges', 'xlRoute', 'xlAscii', 'xlCidr', 'xlMergeRanges',
   'xlParseServers', 'xlParseRules', 'xlParseGeoList', 'xlProxyFixed', 'xlProxyCompile', 'xlNormHost',
   'xlProxyLookup', 'xlProxyOrigins', 'xlGeoUrl', 'xlGeoSources', 'XL_PROXY_SOURCES', 'XL_PROXY_DEFAULT',
-  'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'XL_TR_STYLES', 'xlTrCss', 'xlTranslateCfg', 'XL_TR_SERVICES', 'xlTrServices', 'XL_TRANSLATE', 'xlAiCfg', 'xlYtStyle', 'xlYtBg', 'xlBiLang', 'xlIsTargetText', 'xlDecode', 'xlClock',
+  'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'XL_TR_STYLES', 'xlTrCss', 'xlTranslateCfg', 'XL_TR_SERVICES', 'xlTrServices', 'XL_TRANSLATE', 'xlAiCfg', 'xlYtStyle', 'xlYtBg', 'xlBiLang', 'xlIsTargetText', 'xlLangBase', 'xlRtcChoice', 'xlTrSites', 'xlHostIn', 'xlTrAutoDecide', 'xlMkEscape', 'xlMkUnescape', 'xlMkStrip', 'xlMkBuild', 'xlMkParse', 'xlMkResolve', 'xlDecode', 'xlClock',
+  'xlYtParseJson3', 'xlYtSegment', 'xlYtHasPunct', 'xlYtJoin', 'xlYtLinger', 'xlYtPopPos', 'xlYtPickTrack', 'xlYtSourceOptions', 'xlYtTrackKey', 'XL_YTPOLICY', 'xlYtCueAt', 'xlYtFontScale', 'xlYtClampPct', 'xlYtPos', 'XL_YTPOS', 'xlYtSrtTime', 'xlYtBuildSrt', 'xlYtFileName', 'xlUtf8Len',
 ];
 
 module.exports = new Function(`${src}\nreturn { ${names.join(', ')} };`)();

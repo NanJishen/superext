@@ -10,6 +10,9 @@ const XL_MSG = Object.freeze({
   TRANSLATE_TAB: 'xl-translate-tab', // 弹出菜单 → 后台：翻译 / 恢复指定标签页
   TRANSLATE_SELECTION: 'xl-translate-selection',
   TRANSLATE_PARA: 'xl-translate-para',
+  TRANSLATE_AUTO: 'xl-translate-auto', // 页面 → 后台：这个页面符合自动翻译的条件，请注入翻译脚本并开始翻译
+  TRANSLATE_START: 'xl-translate-start', // 后台 → 翻译脚本：开始翻译整页（已经翻译过的不再动）
+  CACHE_CLEAR: 'xl-cache-clear', // 设置页 → 后台：清除译文缓存
   HOTKEY: 'xl-hotkey',
   SELBTN: 'xl-selbtn', // 划词翻译按钮被点击：页面 → 后台，在选区旁显示译文
   LINKDING: 'xl-linkding',
@@ -39,6 +42,13 @@ const XL_TMODE = 'double'; // single 单击 / double 双击 / off 关闭
 
 // YouTube 字幕翻译默认模式（youtube.js 与 options.js 共用）
 const XL_YTMODE = 'bilingual'; // bilingual 双语 / only 仅译文 / off 关闭
+// YouTube 字幕分句方式：sentence 按句子分段后翻译（默认）/ raw 保持字幕原有的分条
+const XL_YTSEG = 'sentence';
+// YouTube 字幕框的位置：距播放器底部的百分比（可在播放器里拖动调整，存 storage.sync：ytPos）
+const XL_YTPOS = 10;
+// YouTube 字幕的源语言来源：captions 先看播放器的字幕选择（CC 菜单），再看视频的音频语言；audio 先看音频语言
+const XL_YTPOLICY = 'captions';
+const xlYtPos = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(90, Math.max(0, Math.round(v * 10) / 10)) : XL_YTPOS);
 
 // 网页翻译的译文显示方式（translate.js 与 options.js 共用）
 //   mode：below 保留原文、译文显示在下方 / replace 直接替换原文
@@ -234,11 +244,15 @@ async function xlBuiltinTranslate(text, cfg, allowDownload) {
 
 // 页面侧的翻译入口（translate.js、youtube.js 共用；scope 见 xlLoadTrServices）：先用浏览器内置 AI（已开启时），没翻出来的交给后台的在线服务。
 // 返回 { ok, translations, error }，格式和后台的 XL_MSG.TRANSLATE 一致；后台没有响应时抛出异常，由调用方处理
-async function xlTranslateTexts(texts, scope) {
+// opts.markup：文字里带有行内标签占位（<b0>…</b0>，见 tr-markup.js），要用服务商的 HTML / 标签保留模式翻译
+async function xlTranslateTexts(texts, scope, opts) {
   const [sv, cfg] = await Promise.all([xlLoadTrServices(scope), xlLoadTranslateCfg()]);
   const out = new Array(texts.length).fill(null);
   let error = '';
-  if (sv.builtin && xlBuiltinSupported()) {
+  const markup = !!(opts && opts.markup);
+  const online = XL_TR_SERVICES.some((x) => x.id !== 'builtin' && sv[x.id]);
+  const skipBuiltin = markup && online; // 浏览器内置 AI 不保证保留标签：带标签的文字交给在线服务
+  if (sv.builtin && !skipBuiltin && xlBuiltinSupported()) {
     let next = 0;
     const worker = async () => {
       while (next < texts.length) {
@@ -251,17 +265,17 @@ async function xlTranslateTexts(texts, scope) {
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-  } else if (sv.builtin) {
+  } else if (sv.builtin && !skipBuiltin) {
     error = '浏览器内置 AI：当前浏览器不支持（需要 Chrome 138+ 或 Edge 148+）';
   }
   const rest = out.map((t, i) => (t === null ? i : -1)).filter((i) => i >= 0);
   if (!rest.length) return { ok: true, translations: out, error: '' };
-  if (!XL_TR_SERVICES.some((x) => x.id !== 'builtin' && sv[x.id])) {
+  if (!online) {
     // 只开了内置 AI：翻不了就直接报告原因（重试没有意义）
     if (sv.builtin && rest.length < texts.length) return { ok: true, translations: out, error };
     return { ok: false, error: sv.builtin ? error : '没有开启任何翻译服务，请到设置页「翻译服务」开启' };
   }
-  const r = await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE, texts: rest.map((i) => texts[i]), scope });
+  const r = await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE, texts: rest.map((i) => texts[i]), scope, markup });
   if (!r || !r.ok) {
     if (rest.length < texts.length) return { ok: true, translations: out, error: (r && r.error) || error };
     return r || { ok: false, soft: true, error: '后台无响应' };
@@ -272,9 +286,9 @@ async function xlTranslateTexts(texts, scope) {
   return { ok: true, translations: out, error: r.error || '' };
 }
 
-// YouTube 字幕样式（存 storage.sync：ytStyle）。大小以 1000 像素宽的播放器为准，播放器放大或全屏时等比例放大
+// YouTube 字幕样式（存 storage.sync：ytStyle）。大小以 720 像素高的播放器为准，随播放器高度缩放（0.65–1.8 倍）
 // 原文 o：颜色 / 大小 / 粗细；译文 t：同上；背景 bg：颜色 + 透明度 ba（0–100，百分比不透明度）
-const XL_YT_STYLE = { oc: '#ffffff', os: 20, ow: 300, tc: '#ffffff', ts: 28, tw: 500, bg: '#000000', ba: 50 };
+const XL_YT_STYLE = { oc: '#d8d8d8', os: 20, ow: 400, tc: '#ffffff', ts: 23, tw: 500, bg: '#000000', ba: 55 };
 const XL_YT_WEIGHTS = [300, 400, 500, 600, 700];
 function xlYtStyle(r) {
   r = r && typeof r === 'object' ? r : {};
@@ -301,11 +315,64 @@ function xlYtBg(c) {
 const xlHasLetter = (s) => /\p{L}/u.test(s);
 
 // 目标语言是中文时，本来就以中文为主的文字不需要翻译
+// 这段文字是不是已经是目标语言（是就不用翻）。只看文字本身的特征：中日韩泰希伯来希腊的文字有独特的字符集，一眼可辨；
+// 拉丁、西里尔等共用字符集的语言分不出来，页面里另有语言检测补充（translate.js）
 function xlIsTargetText(s, target) {
-  if (!/^zh/i.test(target)) return false;
+  const t = String(target || '').toLowerCase();
   const letters = (s.match(/\p{L}/gu) || []).length;
-  const cjk = (s.match(/[\u3400-\u9fff]/g) || []).length;
-  return cjk * 2 >= letters;
+  const count = (re) => (s.match(re) || []).length;
+  if (t.startsWith('zh')) return count(/[\u3400-\u9fff]/g) * 2 >= letters;
+  if (!letters) return false;
+  if (t.startsWith('ja')) {
+    const kana = count(/[\u3040-\u30ff]/g);
+    return kana > 0 && kana * 5 >= letters && (kana + count(/[\u3400-\u9fff]/g)) * 2 >= letters; // 日文一定有假名；只有汉字的可能是中文
+  }
+  if (t.startsWith('ko')) return count(/[\uac00-\ud7af]/g) * 2 >= letters;
+  if (t.startsWith('th')) return count(/[\u0e00-\u0e7f]/g) * 2 >= letters;
+  if (t.startsWith('he') || t.startsWith('iw')) return count(/[\u0590-\u05ff]/g) * 2 >= letters;
+  if (t.startsWith('el')) return count(/[\u0370-\u03ff\u1f00-\u1fff]/g) * 2 >= letters;
+  return false;
+}
+
+// 隐私防护下拉框该显示哪一项。chrome.privacy 的 get() 返回的是浏览器「当前生效的值」，没有任何扩展接管时也是一个具体的值
+// （Chrome 是 default，Edge 等可能是别的），不能直接拿来选下拉框：选了「浏览器默认」（clear 释放控制权）后，
+// 如果按生效值去选，下拉框会跳到别的选项。没人接管就是「浏览器默认」；本扩展或别的扩展接管时，显示实际生效的值
+const xlRtcChoice = (d) => (d && d.levelOfControl === 'controllable_by_this_extension' ? 'default' : (d && d.value) || 'default');
+
+// 语言代码的主语言：zh-CN → zh，iw → he（旧代码），无法识别返回 ''
+function xlLangBase(l) {
+  const b = String(l || '').toLowerCase().split(/[-_]/)[0];
+  if (!/^[a-z]{2,3}$/.test(b)) return '';
+  return { iw: 'he', in: 'id', ji: 'yi' }[b] || b;
+}
+
+// 设置页里「网站」文本框 → 规范化的域名列表：每行 / 逗号 / 空格分隔一个，去掉协议、路径、端口、www.，小写去重
+function xlTrSites(v) {
+  const list = Array.isArray(v) ? v : String(v || '').split(/[\s,;，；]+/);
+  const out = [];
+  for (const raw of list) {
+    const h = String(raw).trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^\*\./, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/^www\./, '');
+    if (/^[a-z0-9.-]+$/.test(h) && h.includes('.') && !out.includes(h)) out.push(h);
+  }
+  return out;
+}
+const xlHostIn = (host, list) => {
+  const h = String(host || '').toLowerCase().replace(/^www\./, '');
+  return list.some((d) => h === d || h.endsWith('.' + d));
+};
+
+// 自动翻译：打开页面时要不要自动翻译。
+// c = { host, pageLang, target, auto: 'off' | 'auto', always: [网站], never: [网站], skip: [不翻译的语言] }
+// 顺序：从不翻译的网站 → 总是翻译的网站 → 自动翻译开着且页面语言与目标语言不同（页面语言不明时不翻译）
+function xlTrAutoDecide(c) {
+  if (xlHostIn(c.host, c.never || [])) return { translate: false, reason: 'never' };
+  if (xlHostIn(c.host, c.always || [])) return { translate: true, reason: 'always' };
+  if (c.auto !== 'auto') return { translate: false, reason: 'off' };
+  const page = xlLangBase(c.pageLang);
+  if (!page) return { translate: false, reason: 'unknown' };
+  if (page === xlLangBase(c.target)) return { translate: false, reason: 'same' };
+  if ((c.skip || []).map(xlLangBase).includes(page)) return { translate: false, reason: 'skip' };
+  return { translate: true, reason: 'foreign' };
 }
 
 // 接口有时会把 ' " & 转成 HTML 实体，这里还原；原文本身含 & 时不处理，避免误伤

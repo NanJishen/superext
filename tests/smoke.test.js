@@ -125,13 +125,13 @@ test('内容脚本能加载（content / dark / youtube / translate）', async ()
   const base = ['shared/shared.js'];
   assert.deepEqual(await runScripts([...base, 'content/content.js']), []);
   assert.deepEqual(await runScripts([...base, 'content/dark.js']), []);
-  assert.deepEqual(await runScripts([...base, 'content/youtube.js']), []);
-  assert.deepEqual(await runScripts([...base, 'content/translate.js']), []);
+  assert.deepEqual(await runScripts([...base, 'shared/yt-subtitle.js', 'content/youtube.js']), []);
+  assert.deepEqual(await runScripts([...base, 'shared/tr-markup.js', 'content/translate.js']), []);
   assert.deepEqual(await runScripts([...base, 'content/selbtn.js']), []);
 });
 
 test('内容脚本：窗口里记录鼠标位置，translate.js 读取同一份', async () => {
-  const errors = await runScripts(['shared/shared.js', 'content/content.js', 'content/translate.js']);
+  const errors = await runScripts(['shared/shared.js', 'shared/tr-markup.js', 'content/content.js', 'content/translate.js']);
   assert.deepEqual(errors, []);
 });
 
@@ -139,7 +139,7 @@ test('翻译脚本重复注入是安全的（按需注入可能多次执行）',
   const g = pageGlobals();
   const ctx = vm.createContext(g);
   ctx.window = ctx.self = ctx;
-  for (const f of ['shared/shared.js', 'content/content.js', 'content/translate.js']) vm.runInContext(read(f), ctx);
+  for (const f of ['shared/shared.js', 'shared/tr-markup.js', 'content/content.js', 'content/translate.js']) vm.runInContext(read(f), ctx);
   let added = 0;
   const orig = ctx.chrome;
   ctx.chrome = new Proxy(orig, { get: (t, k) => (k === 'runtime' ? { onMessage: { addListener: () => added++ }, sendMessage: async () => ({}) } : t[k]) });
@@ -161,7 +161,7 @@ test('翻译快捷键：有框选文字时弹出译文气泡（和右键「翻�
       },
       storage: { sync: memArea(), local: memArea(), onChanged: { addListener() {} } },
     };
-    for (const f of ['shared/shared.js', 'content/content.js', 'content/translate.js']) vm.runInContext(read(f), ctx);
+    for (const f of ['shared/shared.js', 'shared/tr-markup.js', 'content/content.js', 'content/translate.js']) vm.runInContext(read(f), ctx);
     listener({ type: 'xl-translate-para' });
     await new Promise((r) => setTimeout(r, 30));
     const asked = sent.filter((m) => m.type === 'xl-translate');

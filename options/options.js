@@ -522,7 +522,8 @@ async function loadRtc() {
   }
   try {
     const d = await RTC.get({});
-    rtcSel.value = d.value;
+    const v = xlRtcChoice(d);
+    if ([...rtcSel.options].some((o) => o.value === v)) rtcSel.value = v; // 别的扩展设了这里没有的值（如 proxy_only）时保持原样，只显示提示
     rtcHelp(d.levelOfControl);
   } catch (e) {}
 }
@@ -694,7 +695,35 @@ loadHx();
 const ytSel = $('yt-mode');
 ytSel.value = XL_YTMODE;
 ytSel.addEventListener('change', () => saveSync({ ytMode: ytSel.value }, 'ytmsg'));
+const ytSegSel = $('yt-seg');
+ytSegSel.value = XL_YTSEG;
+ytSegSel.addEventListener('change', () => saveSync({ ytSeg: ytSegSel.value }, 'ytsegmsg'));
+const ytPolSel = $('yt-policy');
+ytPolSel.value = XL_YTPOLICY;
+ytPolSel.addEventListener('change', () => saveSync({ ytPolicy: ytPolSel.value }, 'ytpolmsg'));
+const ytCcSel = $('yt-cc');
+ytCcSel.addEventListener('change', () => saveSync({ ytFollowCc: ytCcSel.value === 'on' }, 'ytccmsg'));
 $('sel-btn').addEventListener('change', (e) => saveSync({ selTrBtn: e.target.checked }, 'selmsg'));
+
+/* ---------- 自动翻译、不翻译的语言、译文缓存 ---------- */
+const trAutoSel = $('tr-auto');
+trAutoSel.addEventListener('change', () => saveSync({ trAuto: trAutoSel.value }, 'trautomsg'));
+const langList = (v) => [...new Set(String(v).split(/[\s,;，；]+/).map(xlLangBase).filter(Boolean))];
+$('trsitesave').onclick = async () => {
+  const always = xlTrSites($('tr-always').value);
+  const never = xlTrSites($('tr-never').value);
+  const skip = langList($('tr-skip').value);
+  await saveSync({ trSiteAlways: always, trSiteNever: never, trSkipLangs: skip }, 'trsitemsg', '已保存');
+  $('tr-always').value = always.join('\n'); // 显示整理后的结果（去掉协议和路径、去重）
+  $('tr-never').value = never.join('\n');
+  $('tr-skip').value = skip.join(', ');
+};
+const trCacheSel = $('tr-cache');
+trCacheSel.addEventListener('change', () => saveSync({ trCachePersist: trCacheSel.value === 'on' }, 'trcachemsg'));
+$('tr-cache-clear').onclick = async () => {
+  const r = await chrome.runtime.sendMessage({ type: XL_MSG.CACHE_CLEAR }).catch(() => null);
+  toast('trclearmsg', r && r.ok ? '已清除译文缓存' : '清除失败', 2200);
+};
 
 /* ---------- 备份与恢复 ---------- */
 const BACKUP_KEYS = xlStoreKeys('sync', 'backup'); // 见 shared/schema.js
@@ -734,6 +763,11 @@ function sanitizeBackup(d) {
     if (v !== null) out.sync.linkdingUrl = v;
   }
   if (typeof s.linkdingUnread === 'boolean') out.sync.linkdingUnread = s.linkdingUnread;
+  if (['off', 'auto'].includes(s.trAuto)) out.sync.trAuto = s.trAuto;
+  if (Array.isArray(s.trSiteAlways)) out.sync.trSiteAlways = xlTrSites(s.trSiteAlways);
+  if (Array.isArray(s.trSiteNever)) out.sync.trSiteNever = xlTrSites(s.trSiteNever);
+  if (Array.isArray(s.trSkipLangs)) out.sync.trSkipLangs = [...new Set(s.trSkipLangs.filter(isStr).map(xlLangBase).filter(Boolean))];
+  if (typeof s.trCachePersist === 'boolean') out.sync.trCachePersist = s.trCachePersist;
   if (XL_TR_KEYS.some((k) => k in s)) {
     const c = xlTrCfg(s); // 译文显示设置：整理成合法值再导入
     Object.assign(out.sync, { trMode: c.mode, trStyle: c.style, trAccent: c.accent, trColor: c.color, trSize: c.size });
@@ -747,8 +781,13 @@ function sanitizeBackup(d) {
   }
   if (['single', 'double', 'off'].includes(s.translateMode)) out.sync.translateMode = s.translateMode;
   if (['bilingual', 'only', 'off'].includes(s.ytMode)) out.sync.ytMode = s.ytMode;
+  if (['sentence', 'raw'].includes(s.ytSeg)) out.sync.ytSeg = s.ytSeg;
+  if (['captions', 'audio'].includes(s.ytPolicy)) out.sync.ytPolicy = s.ytPolicy;
+  if (typeof s.ytSrc === 'string' && (s.ytSrc === '' || /^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$/.test(s.ytSrc))) out.sync.ytSrc = s.ytSrc;
+  if (typeof s.ytFollowCc === 'boolean') out.sync.ytFollowCc = s.ytFollowCc;
   if (typeof s.selTrBtn === 'boolean') out.sync.selTrBtn = s.selTrBtn;
   if (s.ytStyle && typeof s.ytStyle === 'object') out.sync.ytStyle = xlYtStyle(s.ytStyle);
+  if (typeof s.ytPos === 'number') out.sync.ytPos = xlYtPos(s.ytPos);
   if (Array.isArray(s.hiddenExts)) out.sync.hiddenExts = s.hiddenExts.filter(isStr);
   if (isStr(s.newtabUrl) && (s.newtabUrl === '' || isHttpUrl(s.newtabUrl))) {
     out.sync.newtabUrl = s.newtabUrl;
@@ -922,10 +961,9 @@ let ys = xlYtStyle();
 let ysTimer = 0;
 
 function ysRender() {
-  $('yts-box').style.cssText = $('yts-box2').style.cssText = '';
-  const bg = xlYtBg(ys);
-  Object.assign($('yts-box').style, { background: bg, color: ys.tc, fontSize: ys.ts + 'px', fontWeight: ys.tw });
-  Object.assign($('yts-box2').style, { background: bg, color: ys.oc, fontSize: ys.os + 'px', fontWeight: ys.ow });
+  $('yts-box').style.background = xlYtBg(ys); // 原文在上、译文在下，同一个底色框（和播放器里一致）
+  Object.assign($('yts-o').style, { color: ys.oc, fontSize: ys.os + 'px', fontWeight: ys.ow });
+  Object.assign($('yts-t').style, { color: ys.tc, fontSize: ys.ts + 'px', fontWeight: ys.tw });
   ysEl.oc.value = ys.oc;
   ysEl.tc.value = ys.tc;
   ysEl.bg.value = ys.bg;
@@ -976,8 +1014,13 @@ store.get('ytStyle').then((r) => {
 
 /* ---------- 载入已保存的设置 ---------- */
 renderKeys();
-store.get(['speedKeys', 'darkSites', 'linkdingUrl', 'linkdingUnread', 'translateKey', 'translateMode', 'linkdingKey', 'ytMode', 'selTrBtn']).then(({ speedKeys, darkSites, linkdingUrl, linkdingUnread, translateKey, translateMode, linkdingKey, ytMode, selTrBtn }) => {
+store.get(['speedKeys', 'darkSites', 'linkdingUrl', 'linkdingUnread', 'translateKey', 'translateMode', 'linkdingKey', 'ytMode', 'ytSeg', 'ytPolicy', 'ytFollowCc', 'selTrBtn', 'trAuto', 'trSiteAlways', 'trSiteNever', 'trSkipLangs', 'trCachePersist']).then(({ speedKeys, darkSites, linkdingUrl, linkdingUnread, translateKey, translateMode, linkdingKey, ytMode, ytSeg, ytPolicy, ytFollowCc, selTrBtn, trAuto, trSiteAlways, trSiteNever, trSkipLangs, trCachePersist }) => {
   $('sel-btn').checked = selTrBtn === true;
+  trAutoSel.value = trAuto === 'auto' ? 'auto' : 'off';
+  $('tr-always').value = Array.isArray(trSiteAlways) ? trSiteAlways.join('\n') : '';
+  $('tr-never').value = Array.isArray(trSiteNever) ? trSiteNever.join('\n') : '';
+  $('tr-skip').value = Array.isArray(trSkipLangs) ? trSkipLangs.join(', ') : '';
+  trCacheSel.value = trCachePersist === false ? 'off' : 'on';
   for (const act of Object.keys(keys)) {
     if (speedKeys && speedKeys[act] && speedKeys[act].code) keys[act] = speedKeys[act];
   }
@@ -990,6 +1033,9 @@ store.get(['speedKeys', 'darkSites', 'linkdingUrl', 'linkdingUnread', 'translate
   renderTkey();
   if (linkdingKey && typeof linkdingKey.code === 'string') lkey = linkdingKey;
   if (['bilingual', 'only', 'off'].includes(ytMode)) ytSel.value = ytMode;
+  if (['sentence', 'raw'].includes(ytSeg)) ytSegSel.value = ytSeg;
+  if (['captions', 'audio'].includes(ytPolicy)) ytPolSel.value = ytPolicy;
+  ytCcSel.value = ytFollowCc === true ? 'on' : 'off';
   renderLkey();
 });
 fillTranslate(xlTranslateCfg());

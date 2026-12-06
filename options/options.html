@@ -118,7 +118,7 @@
           </div>
         </div>
       </div>
-      <div class="card" id="svc-list">
+      <div class="card">
         <div class="svc-wrap" data-svc="microsoft">
           <div class="item svc">
             <span class="ico"><svg viewBox="0 0 20 20"><path fill="#f25022" d="M2 2h7.5v7.5H2z"/><path fill="#7fba00" d="M10.5 2H18v7.5h-7.5z"/><path fill="#00a4ef" d="M2 10.5h7.5V18H2z"/><path fill="#ffb900" d="M10.5 10.5H18V18h-7.5z"/></svg></span>
@@ -217,7 +217,7 @@
       </div>
       <p class="help svc-note">开启多个时的使用顺序：浏览器内置 AI（本地、免费）→ AI 大模型 → DeepL → 微软 → 谷歌 → Mtrans，前一个翻不了的才交给下一个；某个服务连续失败会暂停一分钟再试。</p>
       <h3>AI 翻译服务</h3>
-      <div class="card" id="ai-list">
+      <div class="card">
         <div class="svc-wrap" data-svc="openai">
           <div class="item svc">
             <span class="ico"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="11" height="11" rx="2.5"/><path d="M8 2.5v2M12 2.5v2M8 15.5v2M12 15.5v2M2.5 8h2M2.5 12h2M15.5 8h2M15.5 12h2"/><circle cx="10" cy="10" r="1.6"/></svg></span>
@@ -320,6 +320,48 @@
         <div class="foot"><span class="msg" id="tmsg"></span><button id="tsave">保存</button></div>
       </div>
 
+      <h3>自动翻译</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>打开页面时自动翻译</b><small>开启后，页面语言与目标语言不同的网页会在打开时自动翻译整页（再点一次菜单恢复原文，不会再被自动翻回去）。页面语言按页面文字检测，不依赖可能写错的 lang 属性</small></div>
+          <div class="ctl">
+            <select id="tr-auto" aria-label="自动翻译">
+              <option value="off">关闭</option>
+              <option value="auto">页面语言与目标语言不同时</option>
+            </select>
+            <span class="msg" id="trautomsg"></span>
+          </div>
+        </div>
+        <div class="item stack">
+          <div class="t"><label for="tr-always">总是翻译的网站</label><small>每行一个，子域名同样生效。这些网站打开时一定自动翻译，不受上面的开关和页面语言限制</small></div>
+          <textarea id="tr-always" rows="3" placeholder="example.com&#10;news.example.org" spellcheck="false"></textarea>
+        </div>
+        <div class="item stack">
+          <div class="t"><label for="tr-never">从不翻译的网站</label><small>每行一个，子域名同样生效。优先于上面的所有设置</small></div>
+          <textarea id="tr-never" rows="3" placeholder="bilibili.com" spellcheck="false"></textarea>
+        </div>
+        <div class="item form">
+          <div class="t"><label for="tr-skip">不翻译的语言</label><small>语言代码，逗号分隔，如 zh, ja。整页翻译和自动翻译时，这些语言的内容不翻译；你用快捷键指定翻译的段落不受限制。已经是目标语言的内容总是不翻译</small></div>
+          <input id="tr-skip" placeholder="zh, ja" spellcheck="false">
+        </div>
+        <div class="foot"><span class="msg" id="trsitemsg"></span><button type="button" id="trsitesave">保存</button></div>
+      </div>
+
+      <h3>译文缓存</h3>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>跨浏览器重启保存译文</b><small>同样的文字、同样的翻译设置下不再重复请求，省时间，也省按字数收费的 AI 额度。换了翻译服务、AI 模型或额外提示词后，不会用到旧设置下的译文。最多保存 2 万条，超出后淘汰最久没用的</small></div>
+          <div class="ctl">
+            <select id="tr-cache" aria-label="译文缓存">
+              <option value="on">开启</option>
+              <option value="off">仅本次运行</option>
+            </select>
+            <span class="msg" id="trcachemsg"></span>
+          </div>
+        </div>
+        <div class="foot"><span class="msg" id="trclearmsg"></span><button type="button" id="tr-cache-clear" class="ghost">清除译文缓存</button></div>
+      </div>
+
       <h3>译文显示</h3>
       <div class="card">
         <div class="item row">
@@ -369,7 +411,7 @@
       <h3>字幕样式</h3>
       <div class="card">
         <div class="item">
-          <div id="yts-stage"><div id="yts-box"><div id="yts-t">这是译文字幕效果预览</div></div><div id="yts-box2"><div id="yts-o">This is the original subtitle</div></div></div>
+          <div id="yts-stage"><div id="yts-box"><div id="yts-o">This is the original subtitle</div><div id="yts-t">这是译文字幕效果预览</div></div></div>
         </div>
         <div class="item row ys">
           <div class="t"><b>原文文字</b></div>
@@ -396,7 +438,7 @@
         </div>
         <div class="foot"><span class="msg" id="yts-msg"></span><button type="button" id="yts-def" class="ghost">恢复默认</button></div>
       </div>
-      <p class="help svc-note">大小以 1000 像素宽的播放器为准，播放器放大或全屏时会等比例放大；原文是 YouTube 自己的字幕，开启字幕翻译后才会应用这里的样式。</p>
+      <p class="help svc-note">原文在上、译文在下，放在同一个底色框里；开启字幕翻译后 YouTube 自己的字幕会被隐藏。大小以 720 像素高的播放器为准，随播放器高度缩放（最小 0.65 倍、最大 1.8 倍），所以全屏不会过大、竖屏的窄播放器也不会过小。字幕框可以在播放器里按住空白处上下拖动，位置会自动保存。</p>
 
       <h3>快捷键与字幕</h3>
       <div class="card">
@@ -419,7 +461,7 @@
           <div class="ctl"><button type="button" class="key" id="tk-key"></button></div>
         </div>
         <div class="item row">
-          <div class="t"><b>YouTube 字幕翻译</b><small>开启字幕（CC）后自动翻译，整条字幕提前翻译、按播放进度显示，倍速和拖动进度条都不受影响；双语显示在原字幕上方，仅译文会隐藏原字幕</small></div>
+          <div class="t"><b>YouTube 字幕翻译</b><small>打开视频后自动读取字幕并翻译（不需要先开 CC），整条字幕提前翻译、按播放进度显示，倍速和拖动进度条都不受影响；双语：原文在上、译文在下；仅译文：只显示译文（译文还没出来时先显示原文）</small></div>
           <div class="ctl">
             <select id="yt-mode" aria-label="YouTube 字幕翻译">
               <option value="bilingual">双语</option>
@@ -427,6 +469,36 @@
               <option value="off">关闭</option>
             </select>
             <span class="msg" id="ytmsg"></span>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>字幕分句</b><small>按句分段：把逐词的自动字幕和被拆碎的人工字幕合成完整句子再翻译，译文更通顺；保持原样：沿用 YouTube 字幕自己的分条。播放器控制栏的「译」按钮里也能切换，并可下载 SRT 字幕</small></div>
+          <div class="ctl">
+            <select id="yt-seg" aria-label="字幕分句">
+              <option value="sentence">按句分段</option>
+              <option value="raw">保持原样</option>
+            </select>
+            <span class="msg" id="ytsegmsg"></span>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>字幕语言来源</b><small>视频有多种语言的字幕时，翻译哪一种。「字幕选择」：播放器里选了哪种语言的字幕就翻译哪种，字幕关着时按视频的音频语言；「音频语言」：优先翻译视频里说的语言。播放器的「译」按钮里还可以固定使用某一种语言</small></div>
+          <div class="ctl">
+            <select id="yt-policy" aria-label="字幕语言来源">
+              <option value="captions">字幕选择</option>
+              <option value="audio">音频语言</option>
+            </select>
+            <span class="msg" id="ytpolmsg"></span>
+          </div>
+        </div>
+        <div class="item row">
+          <div class="t"><b>跟随播放器的 CC 开关</b><small>关闭（默认）：不需要打开 CC，字幕翻译照常显示；开启：在播放器里关掉 CC，翻译字幕也跟着隐藏，再打开 CC 又会显示</small></div>
+          <div class="ctl">
+            <select id="yt-cc" aria-label="跟随播放器的 CC 开关">
+              <option value="off">关闭</option>
+              <option value="on">开启</option>
+            </select>
+            <span class="msg" id="ytccmsg"></span>
           </div>
         </div>
         <div class="foot"><span class="msg" id="tkmsg"></span><button type="button" id="tk-def" class="ghost">恢复快捷键默认</button></div>

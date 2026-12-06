@@ -421,11 +421,86 @@ test('重试：429 / 5xx 退避后重试，其他 4xx 不重试', async () => {
   assert.equal(m, 1, '404 这类客户端错误重试也没用');
 });
 
-test('译文缓存：后台休眠重启后从 storage.session 取回，不用再联网', async () => {
+test('译文缓存：同样的设置下命中就不再联网；换了翻译服务后不会拿到旧服务的译文', async () => {
   const b = loadBackground();
-  await b.store.session.set({ trCache: [['auto\nzh-CN\nhello', '你好']] });
-  b.ctx.fetch = async () => assert.fail('命中缓存时不应该联网');
-  assert.deepEqual((await tr(b, ['hello'])).translations, ['你好']);
+  await b.store.local.set({ trServices: only('microsoft') });
+  let calls = 0;
+  b.ctx.fetch = async (url, init) => {
+    calls++;
+    if (String(url).includes('edge.microsoft.com')) return reply(200, JSON.parse(init.body).map((t) => ({ translations: [{ text: '微:' + t }] })));
+    return reply(200, { sentences: [{ trans: '谷:' + decodeURIComponent(init.body.slice(2)) }] });
+  };
+  assert.deepEqual((await tr(b, ['hello'])).translations, ['微:hello']);
+  assert.deepEqual((await tr(b, ['hello'])).translations, ['微:hello']);
+  assert.equal(calls, 1, '第二次命中缓存');
+  await b.store.local.set({ trServices: only('google') });
+  assert.deepEqual((await tr(b, ['hello'])).translations, ['谷:hello'], '换成谷歌：缓存键里的服务签名变了，重新翻译');
+  assert.equal(calls, 2);
+  await b.store.local.set({ trServices: only('microsoft') });
+  assert.deepEqual((await tr(b, ['hello'])).translations, ['微:hello']);
+  assert.equal(calls, 2, '换回微软：原来的译文还在缓存里');
+});
+
+test('译文缓存：改了 AI 提示词后不会拿到旧提示词下的译文；清除缓存后重新联网', async () => {
+  const b = loadBackground();
+  b.ctx.__xlRetryBase = 1;
+  await b.store.local.set({ trServices: only('openai'), aiCfg: { openai: { url: 'https://llm.example/v1', key: 'k', model: 'm' }, prompt: '风格 A' } });
+  let calls = 0;
+  b.ctx.fetch = async (url, init) => {
+    calls++;
+    const items = JSON.parse(JSON.parse(init.body).messages[1].content);
+    return reply(200, { choices: [{ message: { content: JSON.stringify(items.map((t) => '译' + calls + ':' + t)) } }] });
+  };
+  assert.deepEqual((await tr(b, ['x'])).translations, ['译1:x']);
+  assert.deepEqual((await tr(b, ['x'])).translations, ['译1:x']);
+  await b.store.local.set({ aiCfg: { openai: { url: 'https://llm.example/v1', key: 'k', model: 'm' }, prompt: '风格 B' } });
+  assert.deepEqual((await tr(b, ['x'])).translations, ['译2:x'], '提示词变了：重新翻译');
+  const cleared = await b.send({ type: X.XL_MSG.CACHE_CLEAR });
+  assert.deepEqual(cleared, { ok: true });
+  assert.deepEqual((await tr(b, ['x'])).translations, ['译3:x'], '清除缓存后重新联网');
+  assert.equal(await b.send({ type: X.XL_MSG.CACHE_CLEAR }, 'https://example.com/'), undefined, '网页来源不能清除缓存');
+});
+
+test('带行内标签的文字：DeepL 按 XML 处理、Mtrans 按 HTML 处理、AI 的指令里要求保留标签；普通文字不受影响', async () => {
+  const send = (b, texts, markup) => b.send({ type: X.XL_MSG.TRANSLATE, texts, markup }, 'https://example.com/');
+  // DeepL
+  let b = loadBackground();
+  await b.store.local.set({ trServices: only('deepl'), aiCfg: { deepl: { key: 'k:fx' } } });
+  const bodies = [];
+  b.ctx.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return reply(200, { translations: body.text.map((t) => ({ text: 'D:' + t })) });
+  };
+  assert.deepEqual((await send(b, ['a <b0>b</b0>'], true)).translations, ['D:a <b0>b</b0>']);
+  assert.equal(bodies[0].tag_handling, 'xml');
+  await send(b, ['plain'], false);
+  assert.ok(!('tag_handling' in bodies[1]), '普通文字不用标签模式');
+  // AI
+  b = loadBackground();
+  await b.store.local.set({ trServices: only('openai'), aiCfg: { openai: { url: 'https://llm.example/v1', key: 'k', model: 'm' } } });
+  const sys = [];
+  b.ctx.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sys.push(body.messages[0].content);
+    return reply(200, { choices: [{ message: { content: JSON.stringify(JSON.parse(body.messages[1].content).map((t) => '译:' + t)) } }] });
+  };
+  await send(b, ['x <b0>y</b0>'], true);
+  await send(b, ['plain text'], false);
+  assert.match(sys[0], /inline tags such as <b0>/);
+  assert.doesNotMatch(sys[1], /inline tags/, '没有标签时不加这条规则');
+  // Mtrans：html 标志
+  b = loadBackground();
+  await b.store.local.set({ trServices: only('mtrans'), mtransCfg: { url: 'https://mt.example/api' } });
+  const sent = [];
+  b.ctx.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body.html);
+    return reply(200, body.texts ? { result: body.texts.map((t) => '译:' + t) } : { result: '译:' + body.text });
+  };
+  await send(b, ['p <b0>q</b0>'], true);
+  await send(b, ['plain'], false);
+  assert.ok(sent.length >= 2 && sent[0] === true && sent[sent.length - 1] === false, 'html 标志跟着 markup：' + sent);
 });
 
 test('网页翻译和视频字幕各自使用的服务：字幕没单独设置时沿用网页，设置后互不影响', async () => {
@@ -455,7 +530,7 @@ test('划词翻译按钮：点击后在选中文字所在的框架里显示译�
   b.chrome.scripting = {
     executeScript: async (o) => {
       injected.push(o.files ? o.files[0] : 'probe');
-      return o.func ? [{ frameId: 0, result: true }] : [];
+      return o.func ? [{ frameId: 0, result: [true, true] }] : [];
     },
   };
   b.chrome.tabs.sendMessage = async (tabId, msg, opts) => void sent.push({ tabId, msg, opts });

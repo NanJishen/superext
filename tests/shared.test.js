@@ -79,18 +79,18 @@ test('xlBiLang：转成 Translator API 的语言代码', () => {
 });
 
 test('xlYtStyle：字幕样式整理成合法值；xlYtBg 生成 rgba', () => {
-  assert.deepEqual(X.xlYtStyle(), { oc: '#ffffff', os: 20, ow: 300, tc: '#ffffff', ts: 28, tw: 500, bg: '#000000', ba: 50 });
+  assert.deepEqual(X.xlYtStyle(), { oc: '#d8d8d8', os: 20, ow: 400, tc: '#ffffff', ts: 23, tw: 500, bg: '#000000', ba: 55 });
   const c = X.xlYtStyle({ oc: 'red', os: '999', ow: 450, tc: '#FFD400', ts: 3, tw: '700', bg: '#0b2a4a', ba: 120 });
-  assert.equal(c.oc, '#ffffff', '颜色只接受 #rrggbb');
+  assert.equal(c.oc, '#d8d8d8', '颜色只接受 #rrggbb');
   assert.equal(c.os, 80, '大小限制在 10–80');
-  assert.equal(c.ow, 300, '粗细只接受 300–700 的整百');
+  assert.equal(c.ow, 400, '粗细只接受 300–700 的整百');
   assert.equal(c.tc, '#ffd400');
   assert.equal(c.ts, 10);
   assert.equal(c.tw, 700);
   assert.equal(c.ba, 100, '透明度限制在 0–100');
-  assert.equal(X.xlYtStyle({ ts: '' }).ts, 28, '留空用默认值');
+  assert.equal(X.xlYtStyle({ ts: '' }).ts, 23, '留空用默认值');
   assert.equal(X.xlYtBg(X.xlYtStyle({ bg: '#0b2a4a', ba: 40 })), 'rgba(11,42,74,0.4)');
-  assert.equal(X.xlYtBg(X.xlYtStyle()), 'rgba(0,0,0,0.5)');
+  assert.equal(X.xlYtBg(X.xlYtStyle()), 'rgba(0,0,0,0.55)');
 });
 
 test('译文样式：点状边框和点状下划线', () => {
@@ -103,4 +103,17 @@ test('译文样式：点状边框和点状下划线', () => {
   const line = X.xlTrCss(X.xlTrCfg({ trStyle: 'dotline', trAccent: '#00ff00' }), '.t');
   assert.match(line, /text-decoration:underline dotted #00ff00 2px!important/);
   assert.doesNotMatch(line, /border:|border-inline/, '下划线样式没有边框');
+});
+
+test('隐私防护下拉框：没人接管时显示「浏览器默认」，不能被浏览器当前生效的值顶掉', () => {
+  const pick = (value, levelOfControl) => X.xlRtcChoice({ value, levelOfControl });
+  // 选了「浏览器默认」→ clear 之后，get() 返回浏览器自己的生效值（Edge 等不一定是 default），仍应显示「浏览器默认」
+  assert.equal(pick('default_public_interface_only', 'controllable_by_this_extension'), 'default');
+  assert.equal(pick('default', 'controllable_by_this_extension'), 'default');
+  // 本扩展或别的扩展接管：显示实际生效的值
+  assert.equal(pick('disable_non_proxied_udp', 'controlled_by_this_extension'), 'disable_non_proxied_udp');
+  assert.equal(pick('default_public_interface_only', 'controlled_by_other_extensions'), 'default_public_interface_only');
+  assert.equal(pick('default_public_and_private_interfaces', 'not_controllable'), 'default_public_and_private_interfaces');
+  assert.equal(X.xlRtcChoice(null), 'default');
+  assert.equal(X.xlRtcChoice({}), 'default');
 });

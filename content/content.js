@@ -2,6 +2,7 @@
 //   1. 视频/音频倍速：快捷键可在设置页自定义，默认 S 减速 / D 加速 / R 重置
 //   2. 保存到 Linkding 的快捷键（默认 Ctrl+Alt+L），并回答后台「当前页面地址和标题」的请求
 //   3. 翻译段落快捷键的检测和鼠标位置记录（网页翻译脚本 translate.js 由后台按需注入）
+//   4. 自动翻译：按设置在打开页面时判断要不要自动翻译整页（交给后台注入翻译脚本）
 (() => {
   const STEP = 0.2, MIN = 0.2, MAX = 16, DEF = 1;
   let speed = DEF;
@@ -243,5 +244,51 @@
     chrome.storage.onChanged.addListener((c, area) => {
       if (area === 'sync' && CFG_KEYS.some((k) => k in c)) reload();
     });
+  } catch (e) {}
+
+  /* ---------- 自动翻译：按设置在打开页面时自动翻译整页（只在顶层的 http(s) 页面判断一次） ---------- */
+  // 设置页「自动翻译」：关闭 / 页面语言与目标语言不同时自动翻译；另有「总是翻译」「从不翻译」的网站列表（优先于总开关）。
+  // 判断通过后交给后台注入翻译脚本并开始翻译；之后再手动触发会恢复原文，不会再被自动翻译拉回去（每个页面只判断这一次）
+  const SAMPLE_MIN = 80; // 页面文字少于这么多（单页应用还没渲染出来）就再等一会儿
+  const pageSample = () => ((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+  const detect = (text) =>
+    new Promise((resolve) => {
+      try {
+        chrome.i18n.detectLanguage(text, (r) => {
+          const top = r && r.isReliable && r.languages && r.languages[0];
+          resolve(top && top.percentage >= 70 ? top.language : '');
+        });
+      } catch (e) {
+        resolve('');
+      }
+    });
+
+  async function autoTranslate() {
+    if (window !== window.top || !/^https?:$/.test(location.protocol)) return;
+    const r = await chrome.storage.sync.get(['trAuto', 'trSiteAlways', 'trSiteNever', 'trSkipLangs']);
+    const auto = r.trAuto === 'auto' ? 'auto' : 'off';
+    const always = xlTrSites(r.trSiteAlways);
+    const never = xlTrSites(r.trSiteNever);
+    // 先用不需要页面内容的条件快速排除，大多数页面到这里就结束了，不做任何检测
+    if (xlHostIn(location.hostname, never) || (auto === 'off' && !xlHostIn(location.hostname, always))) return;
+    const info = await chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE_INFO }).catch(() => null);
+    const target = (info && info.target) || '';
+    let pageLang = '';
+    if (auto === 'auto') {
+      // 页面语言：优先用文字样本检测（<html lang> 经常写错或没写），样本太短或检测不确定再用 lang 属性
+      let text = pageSample();
+      for (let i = 0; i < 4 && text.length < SAMPLE_MIN; i++) {
+        await new Promise((res) => setTimeout(res, 1000));
+        text = pageSample();
+      }
+      pageLang = (text.length >= SAMPLE_MIN && (await detect(text))) || document.documentElement.lang || '';
+    }
+    const d = xlTrAutoDecide({ host: location.hostname, pageLang, target, auto, always, never, skip: Array.isArray(r.trSkipLangs) ? r.trSkipLangs : [] });
+    if (d.translate) chrome.runtime.sendMessage({ type: XL_MSG.TRANSLATE_AUTO }).catch(() => {});
+  }
+  const startAuto = () => setTimeout(() => autoTranslate().catch(() => {}), 600); // 等页面稍微稳定
+  try {
+    if (document.readyState === 'complete') startAuto();
+    else window.addEventListener('load', startAuto, { once: true });
   } catch (e) {}
 })();

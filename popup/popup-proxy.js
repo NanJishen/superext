@@ -34,19 +34,19 @@
   }
 
   function draw() {
-    const list = servers();
+    const srvs = servers();
     segBtns.forEach((b) => {
       b.classList.toggle('on', b.dataset.v === cfg.mode);
       b.setAttribute('aria-checked', String(b.dataset.v === cfg.mode));
     });
     sel.innerHTML = '';
-    for (const s of list) {
+    for (const s of srvs) {
       const o = document.createElement('option');
       o.value = o.textContent = s.name;
       sel.append(o);
     }
-    if (list.length) sel.value = list[Math.max(0, list.findIndex((s) => s.name === cfg.active))].name;
-    $('px-srvbox').hidden = !list.length;
+    if (srvs.length) sel.value = srvs[Math.max(0, srvs.findIndex((s) => s.name === cfg.active))].name;
+    $('px-srvbox').hidden = !srvs.length;
   }
 
   function line(cls, text) {

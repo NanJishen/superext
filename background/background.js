@@ -13,6 +13,7 @@ importScripts(
   '/background/proxy.js',
   '/background/probe.js',
   '/background/alarm.js',
+  '/background/tr-cache.js',
   '/background/translate-service.js',
   '/background/dark-registry.js'
 );
@@ -57,13 +58,14 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 async function sendTranslate(tabId, msg, frameId) {
   const target = frameId === undefined ? { tabId, allFrames: true } : { tabId, frameIds: [frameId] };
   try {
-    // translate.js 依赖 shared.js；没有它的框架（扩展刚更新/重载前就已打开的页面、about:blank 或 srcdoc 子框架等）先补注入，
-    // 否则会报「xlTrCfg is not defined」。已有 shared.js 的框架不能重复注入（顶层 const 会重复声明报错），所以先探测
-    const probe = await chrome.scripting.executeScript({ target, func: () => typeof xlTrCfg === 'function' });
-    const missing = probe.filter((r) => !r.result).map((r) => r.frameId);
-    if (missing.length) {
-      await chrome.scripting.executeScript({ target: { tabId, frameIds: missing }, files: ['shared/shared.js'] });
-    }
+    // translate.js 依赖 shared.js 和 tr-markup.js；没有它们的框架（扩展刚更新/重载前就已打开的页面、about:blank 或 srcdoc 子框架等）先补注入，
+    // 否则会报「xlTrCfg is not defined」。已经有的框架不能重复注入（顶层 const 会重复声明报错），所以先探测
+    const probe = await chrome.scripting.executeScript({ target, func: () => [typeof xlTrCfg === 'function', typeof xlMkResolve === 'function'] });
+    const lacking = (i) => probe.filter((r) => !r.result[i]).map((r) => r.frameId);
+    const noShared = lacking(0);
+    const noMarkup = lacking(1);
+    if (noShared.length) await chrome.scripting.executeScript({ target: { tabId, frameIds: noShared }, files: ['shared/shared.js'] });
+    if (noMarkup.length) await chrome.scripting.executeScript({ target: { tabId, frameIds: noMarkup }, files: ['shared/tr-markup.js'] });
     await chrome.scripting.executeScript({ target, files: ['content/translate.js'] });
   } catch (e) {
     return;
@@ -148,7 +150,10 @@ const ROUTES = {
   [XL_MSG.TRANSLATE_TAB]: { own: true, run: (m) => void (Number.isInteger(m.tabId) && sendTranslate(m.tabId, { type: XL_MSG.TRANSLATE_TOGGLE })) },
 
   [XL_MSG.TRANSLATE_INFO]: { run: () => xlLoadTranslateCfg().then((c) => ({ target: c.target })), fail: () => ({ target: '' }) },
-  [XL_MSG.TRANSLATE]: { run: (m) => translate(m.texts, m.scope).then((r) => ({ ok: true, ...r })) },
+  [XL_MSG.TRANSLATE]: { run: (m) => translate(m.texts, m.scope, { markup: m.markup === true }).then((r) => ({ ok: true, ...r })) },
+  // 页面符合自动翻译的条件（content.js 判断）：注入翻译脚本并开始翻译。translate.js 自己保证已翻译 / 正在翻译时不重复开始
+  [XL_MSG.TRANSLATE_AUTO]: { run: (m, s) => void (s.tab && sendTranslate(s.tab.id, { type: XL_MSG.TRANSLATE_START })) },
+  [XL_MSG.CACHE_CLEAR]: { own: true, run: () => trCache.clear().then(() => ({ ok: true })), fail: (e) => ({ ok: false, error: e.message }) },
   [XL_MSG.TRANSLATE_TEST]: {
     own: true,
     run: (m) => runTest(xlTranslateCfg(m.cfg), m.service, m.ai).then((lines) => ({ ok: true, lines })),
