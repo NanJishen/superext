@@ -1,6 +1,6 @@
 {
   "name": "xl-extension",
-  "version": "2.10.0",
+  "version": "2.11.1",
   "private": true,
   "description": "极限扩展：仅用于开发时的检查和单元测试，不参与扩展打包",
   "scripts": {

@@ -49,7 +49,7 @@ function pageGlobals(extra = {}) {
     history: { replaceState() {}, pushState() {} },
     navigator: { clipboard: { writeText: () => Promise.resolve() }, language: 'zh-CN' },
     console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-    URL, URLSearchParams, AbortSignal, Blob, structuredClone, FileReader: class {}, Intl, atob, btoa, encodeURIComponent, decodeURIComponent, TextEncoder, WeakRef, WeakSet, WeakMap, Event, CustomEvent: Event,
+    URL, URLSearchParams, AbortSignal, AbortController, Blob, structuredClone, FileReader: class {}, Intl, atob, btoa, encodeURIComponent, decodeURIComponent, TextEncoder, WeakRef, WeakSet, WeakMap, Event, CustomEvent: Event,
     crypto: require('node:crypto').webcrypto, fetch: () => Promise.reject(new Error('no network')),
     confirm: () => false, alert() {}, getComputedStyle: () => stub(), matchMedia: () => ({ matches: false, addEventListener() {} }),
     MutationObserver: cls(), ResizeObserver: cls(), IntersectionObserver: cls(), HTMLMediaElement: class {}, HTMLElement: class {}, Node: class {},
@@ -86,7 +86,7 @@ function scriptsOf(htmlRel) {
   return [...read(htmlRel).matchAll(/<script src="([^"]+)"/g)].map((m) => (m[1].startsWith('/') ? m[1].slice(1) : path.posix.join(dir, m[1])));
 }
 
-for (const page of ['popup/popup.html', 'options/options.html', 'pages/alarm.html', 'pages/newtab.html']) {
+for (const page of ['popup/popup.html', 'options/options.html', 'pages/alarm.html', 'pages/newtab.html', 'offscreen/qr.html']) {
   test(`页面能完整加载：${page}`, async () => {
     const files = scriptsOf(page);
     assert.ok(files.length > 0);
@@ -97,7 +97,7 @@ for (const page of ['popup/popup.html', 'options/options.html', 'pages/alarm.htm
 
 // 页面脚本用到了 shared.js 里的 XL_MSG / xl* 函数，页面就必须先加载 shared.js：
 // 否则页面能打开，但点到相关按钮时才抛 ReferenceError（加载测试发现不了）
-for (const page of ['popup/popup.html', 'popup/panel.html', 'options/options.html', 'pages/alarm.html', 'pages/newtab.html']) {
+for (const page of ['popup/popup.html', 'popup/panel.html', 'options/options.html', 'pages/alarm.html', 'pages/newtab.html', 'offscreen/qr.html']) {
   test(`页面用到共用函数时已加载 shared.js：${page}`, () => {
     const files = scriptsOf(page).filter((f) => f !== 'shared/shared.js');
     const usesShared = files.some((f) => /\bXL_MSG\b|\bxl[A-Z]\w*\(|\bXL_[A-Z]+\b/.test(read(f)) && !/^shared\//.test(f));
@@ -128,6 +128,7 @@ test('内容脚本能加载（content / dark / youtube / translate）', async ()
   assert.deepEqual(await runScripts([...base, 'shared/yt-subtitle.js', 'content/youtube.js']), []);
   assert.deepEqual(await runScripts([...base, 'shared/tr-markup.js', 'content/translate.js']), []);
   assert.deepEqual(await runScripts([...base, 'content/selbtn.js']), []);
+  assert.deepEqual(await runScripts([...base, 'content/qr-pixels.js', 'content/qr-site.js']), []);
 });
 
 test('内容脚本：窗口里记录鼠标位置，translate.js 读取同一份', async () => {

@@ -27,7 +27,45 @@ const XL_MSG = Object.freeze({
   ALARM_SNOOZE: 'xl-alarm-snooze',
   ALARM_EDIT: 'xl-alarm-edit',
   ALARM_SWITCH: 'xl-alarm-switch',
+  QR_SCAN_TAB: 'xl-qr-scan-tab', // 弹出菜单 → 后台：识别指定标签页当前可见区域里的二维码
+  QR_DECODE: 'xl-qr-decode', // 「右键前预览」的网页脚本 → 后台：识别一张图片（数据地址）
+  QR_LABEL: 'xl-qr-label', // 网页脚本 → 后台：登记 / 撤销某张图片的右键菜单预览（识别结果）
+  QR_SITE: 'xl-qr-site', // 后台 → 网页脚本：op = cached-values（要回已识别的结果）/ detach（网站被移出列表，停止工作）
+  QR_OFFSCREEN: 'xl-qr-offscreen', // 后台 → 离屏文档：op = decode（识别）/ copy（复制到剪贴板）
 });
+
+// 扩展列表排序（弹出菜单、设置页共用）：英文（ASCII 开头）在前，中文及其他在后；各组内按名称排序
+function sortExts(arr) {
+  const ascii = (n) => /^[\x00-\x7F]/.test(n.trim());
+  return arr.sort((a, b) => {
+    const x = ascii(a.name);
+    const y = ascii(b.name);
+    if (x !== y) return x ? -1 : 1;
+    return a.name.localeCompare(b.name, x ? 'en' : 'zh', { sensitivity: 'base' });
+  });
+}
+
+// 域名名单（深色网站、扫码预览网站共用）：只留合法域名（小写、去重）；后台据此生成动态注册内容脚本用的匹配模式
+const xlHostList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((d) => typeof d === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i.test(d)).map((d) => d.toLowerCase()))];
+const xlHostPatterns = (list) => xlHostList(list).flatMap((d) => [`*://${d}/*`, `*://*.${d}/*`]);
+
+// 二维码识别（扫码服务）的设置：menu 图片右键菜单「复制二维码内容」是否开启（默认开启）；
+// sites 「右键前预览」生效的网站（域名列表，子域名同样生效）。后台、设置页共用
+function xlQrCfg(saved) {
+  const s = saved || {};
+  return { menu: s.qrMenu !== false, sites: xlHostList(s.qrSites) };
+}
+
+// 二维码内容是不是网页地址：只认 http / https，是则返回 URL 对象，否则 null
+function xlQrWebUrl(text) {
+  const t = String(text == null ? '' : text).trim();
+  if (!/^https?:\/\//i.test(t)) return null;
+  try {
+    return new URL(t);
+  } catch (e) {
+    return null;
+  }
+}
 
 // 倍速快捷键默认值（content.js 与 options.js 共用）
 const XL_KEYS = {

@@ -206,14 +206,15 @@
   addEventListener('mousedown', () => { armed = false; lastTap = 0; }, true); // Shift+点击选择文字等不算
   addEventListener('blur', () => { armed = false; });
 
-  /* ---------- 右键菜单：有框选文字时让后台隐藏「翻译此页」，使菜单显示为「快捷搜索」 ---------- */
-  const reportSel = () => {
+  /* ---------- 右键菜单：有框选文字时让后台隐藏「翻译此页」，使菜单显示为「快捷搜索」；右键点在图片上时同理（图片上改为二维码菜单，是否隐藏由后台按二维码开关决定） ---------- */
+  const reportSel = (e) => {
     try {
       const sel = String(getSelection() || '').trim() !== '';
-      chrome.runtime.sendMessage({ type: XL_MSG.CTX, sel }).catch(() => {});
+      const img = !!(e && e.composedPath && e.composedPath().some((n) => n instanceof HTMLImageElement));
+      chrome.runtime.sendMessage({ type: XL_MSG.CTX, sel, img }).catch(() => {});
     } catch (err) {}
   };
-  document.addEventListener('mousedown', (e) => e.button === 2 && reportSel(), true); // 尽量早于菜单弹出
+  document.addEventListener('mousedown', (e) => e.button === 2 && reportSel(e), true); // 尽量早于菜单弹出
   document.addEventListener('contextmenu', reportSel, true);
 
   window.addEventListener(

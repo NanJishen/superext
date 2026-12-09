@@ -44,7 +44,7 @@ test('路由：右键前选区状态 → 隐藏 / 显示「翻译此页」', asy
   const b = loadBackground();
   await b.send({ type: X.XL_MSG.CTX, sel: true }, WEB);
   await b.send({ type: X.XL_MSG.CTX, sel: false }, WEB);
-  assert.deepEqual(b.log.menuUpdates, [['xl-translate', { visible: false }], ['xl-translate', { visible: true }]]);
+  assert.deepEqual(b.log.menuUpdates.filter(([id]) => id === 'xl-translate'), [['xl-translate', { visible: false }], ['xl-translate', { visible: true }]]);
 });
 
 test('路由：翻译目标语言、检测记录', async () => {

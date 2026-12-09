@@ -31,6 +31,8 @@ const XL_SCHEMA = {
     trAccent: { backup: true, note: '译文显示：强调色' },
     trColor: { backup: true, note: '译文显示：文字颜色' },
     trSize: { backup: true, note: '译文显示：字号' },
+    qrMenu: { backup: true, note: '扫码：图片右键菜单「复制二维码内容」开关（默认开启，false 为关闭）' },
+    qrSites: { backup: true, note: '扫码：「右键前预览」二维码内容的网站（域名列表）' },
     newtabUrl: { note: '新标签页网址（导出时从 localStorage 读取，单独处理）' },
   },
   local: {

@@ -26,7 +26,7 @@ function walk(dir, out = []) {
 const all = walk(root);
 const js = all.filter((f) => f.endsWith('.js'));
 const html = all.filter((f) => f.endsWith('.html'));
-const srcJs = js.filter((f) => !rel(f).startsWith('tests/') && !rel(f).startsWith('tools/'));
+const srcJs = js.filter((f) => !/^(tests|tools|vendor)\//.test(rel(f))); // vendor/ 是第三方的压缩文件，只检查语法
 const exists = (p) => fs.existsSync(path.join(root, p.replace(/^\//, '')));
 const quoted = (s) => [...s.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
@@ -75,6 +75,18 @@ for (const f of srcJs) {
     if (!/\.(js|html|png|css)$/.test(p)) continue;
     if (!exists(p)) (/^icons\//.test(p) ? warns : errors).push(`${rel(f)} 引用的文件不存在: ${p}`);
   }
+}
+
+// 扫码服务：ZXing 的 WASM 由 offscreen/qr.js 运行时按名字加载（getURL('vendor/' + 文件名)），上面的静态检查看不到，单独确认
+if (!exists('vendor/zxing_reader.wasm')) errors.push('缺少 vendor/zxing_reader.wasm（扫码服务运行时加载，见 vendor/README.md）');
+
+// ZXing 是 WASM：扩展页的 CSP 必须带 'wasm-unsafe-eval'（MV3 默认 CSP 不含它，缺了会报 CompileError），截图识别需要 <all_urls> 或 activeTab
+{
+  const m = manifest;
+  const csp = (m.content_security_policy && m.content_security_policy.extension_pages) || '';
+  if (!/'wasm-unsafe-eval'/.test(csp)) errors.push("manifest.json 的 content_security_policy.extension_pages 缺少 'wasm-unsafe-eval'（ZXing WASM 无法编译）");
+  const perms = [...(m.permissions || []), ...(m.host_permissions || [])];
+  if (!perms.includes('<all_urls>') && !perms.includes('activeTab')) errors.push('manifest.json 需要 <all_urls> 或 activeTab：tabs.captureVisibleTab 要求其一');
 }
 
 // 3. 消息类型

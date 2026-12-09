@@ -166,6 +166,7 @@ html.panel #db{max-height:calc(100vh - 56px)}
 #pb{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .pbh{display:flex;align-items:center;padding:0 0 6px}
 .pbb{display:flex;flex-wrap:wrap;gap:4px}
+.pbb .chip{padding:0 8px} /* 6 个按钮要在 304px 内排成一行 */
 #pb-sum{margin-top:6px;padding:0 4px 6px;font-size:12px;line-height:1.5;color:var(--sub);word-break:break-all}
 #pb-sum.ok{color:var(--ok)}
 #pb-sum.err{color:var(--err)}
@@ -186,5 +187,13 @@ html.panel #db{max-height:calc(100vh - 56px)}
 #pb-rs:empty{display:none}
 #pb-rl{margin:0 -4px;padding:0 4px}
 #pb-rl:empty{display:none}
+#pb-qs{padding:0 4px 6px;font-size:12px;line-height:1.5;color:var(--sub)}
+#pb-qs.ok{color:var(--ok)}
+#pb-qs.err{color:var(--err)}
+#pb-qs:empty{display:none}
+#pb-ql{margin:0 -4px;padding:0 4px}
+#pb-ql:empty{display:none}
+.pbo{grid-column:2;justify-self:start;margin-top:2px;padding:0 8px;height:22px;border:1px solid var(--line);border-radius:11px;background:none;color:var(--acc);font:inherit;font-size:11.5px;cursor:pointer}
+.pbo:hover{background:var(--hover)}
 #pb-note{padding:4px 4px 0;color:var(--sub);font-size:11.5px}
 #pb-note:empty{display:none}

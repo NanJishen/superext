@@ -19,6 +19,7 @@
       <button type="button" data-p="proxy"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h4M10 8h4M8 2v4M8 10v4"/><circle cx="8" cy="8" r="1.4"/></svg>代理服务</button>
       <button type="button" data-p="speed"><svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M6.5 6l3.5 2-3.5 2z"/></svg>视频播放</button>
       <button type="button" data-p="dark"><svg viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3 4.5 4.5 0 0 0 13 9.5z"/></svg>深色网站</button>
+      <button type="button" data-p="qr"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="2" width="4.5" height="4.5" rx=".8"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".8"/><path d="M9.5 9.5h2v2h-2zM12.5 12.5h1.5v1.5h-1.5zM12.5 9.5H14M9.5 13H11"/></svg>扫码功能</button>
       <button type="button" data-p="privacy"><svg viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8-3.2-1.2-5.5-3.6-5.5-6.8V3.5z"/><path d="M5.8 8l1.7 1.7L10.5 6.5"/></svg>隐私防护</button>
     </nav>
   </aside>
@@ -622,6 +623,24 @@
           <textarea id="dark" placeholder="bilibili.com&#10;example.com" spellcheck="false"></textarea>
         </div>
         <div class="foot"><span class="msg" id="dmsg"></span><button id="dsave">保存</button></div>
+      </div>
+    </section>
+
+    <!-- 扫码功能 -->
+    <section class="panel" id="p-qr" hidden>
+      <header><h2>扫码功能</h2><p class="desc">在本机识别图片里的二维码，图片不会上传到任何服务器。也可以点弹出菜单仪表盘里的「扫码」按钮，识别当前页面可见区域。</p></header>
+      <div class="card">
+        <div class="item row">
+          <div class="t"><b>图片右键菜单</b><small>在图片上点右键 →「复制二维码内容」；图片里有多个二维码时分行复制。开启后，图片上的右键菜单不再显示「翻译此页」</small></div>
+          <div class="ctl"><label class="sw"><input type="checkbox" id="qr-menu" aria-label="图片右键菜单：复制二维码内容"><i></i></label><span class="msg" id="qrmsg"></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="item stack">
+          <div class="t"><label for="qr-sites">右键前预览二维码内容的网站</label><small>每行一个域名，子域名同样生效。这些网站上，鼠标移到图片时会提前识别，右键菜单里直接显示二维码内容（是网址的点一下就能打开）；其它网站不受影响。需要开启上面的「图片右键菜单」</small></div>
+          <textarea id="qr-sites" placeholder="example.com" spellcheck="false"></textarea>
+        </div>
+        <div class="foot"><span class="msg" id="qrsmsg"></span><button id="qrsave">保存</button></div>
       </div>
     </section>
 

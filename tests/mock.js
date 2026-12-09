@@ -100,6 +100,7 @@ function loadBackground(over = {}) {
       onInstalled: { addListener: (f) => listeners.installed.push(f) },
       onStartup: { addListener: (f) => listeners.startup.push(f) },
       openOptionsPage() {},
+      lastError: undefined, // 回调式 API 检查它；缺省时会落到万能桩（真值）被当成出错
     },
     storage: { ...store, onChanged: { addListener: (f) => listeners.storageChanged.push(f) } },
     alarms: {
@@ -111,7 +112,8 @@ function loadBackground(over = {}) {
     notifications: { create: async (id, o) => log.notifications.push({ id, ...o }), clear() {}, onClicked: { addListener() {} } },
     windows: { create: async (o) => log.windows.push(o), getLastFocused: async () => { throw new Error('none'); }, update: async () => {} },
     tabs: { onUpdated: { addListener: (f) => (listeners.tabUpdated = f) }, sendMessage: async () => {} },
-    contextMenus: { update: async (id, o) => log.menuUpdates.push(JSON.parse(JSON.stringify([id, o]))), create() {}, removeAll: (cb) => cb && cb(), onClicked: { addListener() {} } },
+    // update 同时支持回调写法（qr.js 用）和 Promise 写法（background.js 用）
+    contextMenus: { update: (id, o, cb) => (log.menuUpdates.push(JSON.parse(JSON.stringify([id, o]))), typeof cb === 'function' && cb(), Promise.resolve()), create() {}, removeAll: (cb) => cb && cb(), onClicked: { addListener() {} } },
     ...over,
   });
   const ctx = vm.createContext({

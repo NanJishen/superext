@@ -231,6 +231,30 @@ $('dsave').onclick = async () => {
   toast('dmsg', bad.length ? `已保存 ${list.length} 个，忽略无效：${bad.join('、')}` : `已保存 ${list.length} 个网站`, 2500);
 };
 
+/* ---------- 扫码：图片右键菜单开关（qrMenu，默认开启）与「右键前预览」网站（qrSites） ---------- */
+$('qr-menu').addEventListener('change', (e) => saveSync({ qrMenu: e.target.checked }, 'qrmsg'));
+$('qrsave').onclick = async () => {
+  const list = [];
+  const bad = [];
+  for (const line of $('qr-sites').value.split(/[\s,;，；]+/).filter(Boolean)) {
+    const h = normHost(line);
+    if (h === null) bad.push(line);
+    else if (h && !list.includes(h)) list.push(h);
+  }
+  try {
+    await store.set({ qrSites: list });
+  } catch (e) {
+    return toast('qrsmsg', '保存失败');
+  }
+  $('qr-sites').value = list.join('\n');
+  toast('qrsmsg', bad.length ? `已保存 ${list.length} 个，忽略无效：${bad.join('、')}` : `已保存 ${list.length} 个网站`, 2500);
+};
+store.get(['qrMenu', 'qrSites']).then((r) => {
+  const c = xlQrCfg(r);
+  $('qr-menu').checked = c.menu;
+  $('qr-sites').value = c.sites.join('\n');
+});
+
 /* ---------- 网页翻译：服务列表（trServices）与语言、Mtrans 地址（mtransCfg），都存 storage.local ---------- */
 const tl = { url: $('tl-url'), from: $('tl-from'), target: $('tl-target') };
 
@@ -629,17 +653,6 @@ renderLkey();
 /* ---------- 扩展启停列表：隐藏项 ---------- */
 const hx = $('hx');
 
-// 英文（ASCII 开头）在前，中文及其他在后；与弹出菜单的排序一致
-function sortExts(arr) {
-  const ascii = (n) => /^[\x00-\x7F]/.test(n.trim());
-  return arr.sort((a, b) => {
-    const x = ascii(a.name);
-    const y = ascii(b.name);
-    if (x !== y) return x ? -1 : 1;
-    return a.name.localeCompare(b.name, x ? 'en' : 'zh', { sensitivity: 'base' });
-  });
-}
-
 function hxIcon(e) {
   const icons = e.icons || [];
   const best = icons.find((i) => i.size >= 32) || icons[icons.length - 1];
@@ -786,6 +799,15 @@ function sanitizeBackup(d) {
   if (typeof s.ytSrc === 'string' && (s.ytSrc === '' || /^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$/.test(s.ytSrc))) out.sync.ytSrc = s.ytSrc;
   if (typeof s.ytFollowCc === 'boolean') out.sync.ytFollowCc = s.ytFollowCc;
   if (typeof s.selTrBtn === 'boolean') out.sync.selTrBtn = s.selTrBtn;
+  if (typeof s.qrMenu === 'boolean') out.sync.qrMenu = s.qrMenu;
+  if (Array.isArray(s.qrSites)) {
+    const list = [];
+    for (const x of s.qrSites) {
+      const h = isStr(x) ? normHost(x) : null;
+      if (h && !list.includes(h)) list.push(h);
+    }
+    out.sync.qrSites = list;
+  }
   if (s.ytStyle && typeof s.ytStyle === 'object') out.sync.ytStyle = xlYtStyle(s.ytStyle);
   if (typeof s.ytPos === 'number') out.sync.ytPos = xlYtPos(s.ytPos);
   if (Array.isArray(s.hiddenExts)) out.sync.hiddenExts = s.hiddenExts.filter(isStr);

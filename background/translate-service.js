@@ -118,13 +118,14 @@ async function callBatch(cfg, texts) {
   return r;
 }
 
-function chunkIndexes(idx, texts) {
+// 把 idx 指向的文字切成若干批（每批最多 maxItems 段、maxChars 字符），返回每批的下标数组
+function splitBatches(idx, texts, maxItems, maxChars) {
   const out = [];
   let cur = [];
   let len = 0;
   for (const i of idx) {
     const n = texts[i].length;
-    if (cur.length && (cur.length >= BATCH_ITEMS || len + n > BATCH_CHARS)) {
+    if (cur.length && (cur.length >= maxItems || len + n > maxChars)) {
       out.push(cur);
       cur = [];
       len = 0;
@@ -135,6 +136,7 @@ function chunkIndexes(idx, texts) {
   if (cur.length) out.push(cur);
   return out;
 }
+const chunkIndexes = (idx, texts) => splitBatches(idx, texts, BATCH_ITEMS, BATCH_CHARS);
 
 /* ---------- 译文缓存：多个标签页、多次翻译之间共用，跨浏览器重启保存（见 tr-cache.js） ---------- */
 const trCache = makeTrCache(typeof indexedDB !== 'undefined' ? idbBackend() : null);
@@ -262,19 +264,7 @@ async function microsoftTranslate(cfg, texts) {
   const out = new Array(texts.length).fill(null);
   let error = '';
   // 每次最多 100 段、15000 字符
-  const chunks = [];
-  let cur = [];
-  let len = 0;
-  texts.forEach((t, i) => {
-    if (cur.length && (cur.length >= 100 || len + t.length > 15000)) {
-      chunks.push(cur);
-      cur = [];
-      len = 0;
-    }
-    cur.push(i);
-    len += t.length;
-  });
-  if (cur.length) chunks.push(cur);
+  const chunks = splitBatches(texts.keys(), texts, 100, 15000);
   await Promise.all(
     chunks.map((ch) =>
       slot(async () => {
@@ -362,19 +352,7 @@ async function deeplTranslate(cfg, texts, ai) {
   const base = key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
   const out = new Array(texts.length).fill(null);
   let error = '';
-  const chunks = [];
-  let cur = [];
-  let len = 0;
-  texts.forEach((t, i) => {
-    if (cur.length && (cur.length >= 50 || len + t.length > 20000)) {
-      chunks.push(cur);
-      cur = [];
-      len = 0;
-    }
-    cur.push(i);
-    len += t.length;
-  });
-  if (cur.length) chunks.push(cur);
+  const chunks = splitBatches(texts.keys(), texts, 50, 20000);
   await Promise.all(
     chunks.map((ch) =>
       slot(async () => {
@@ -551,19 +529,7 @@ const aiProvider = (kind) => async (cfg, texts, ai) => {
   const out = new Array(texts.length).fill(null);
   let error = '';
   // 每次最多 25 段 / 6000 字符：太大的请求模型更容易漏条目，也更慢
-  const chunks = [];
-  let cur = [];
-  let len = 0;
-  texts.forEach((t, i) => {
-    if (cur.length && (cur.length >= 25 || len + t.length > 6000)) {
-      chunks.push(cur);
-      cur = [];
-      len = 0;
-    }
-    cur.push(i);
-    len += t.length;
-  });
-  if (cur.length) chunks.push(cur);
+  const chunks = splitBatches(texts.keys(), texts, 25, 6000);
   await Promise.all(
     chunks.map((ch) =>
       slot(async () => {

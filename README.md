@@ -25,7 +25,11 @@
   - **按句分段**（默认）：先把逐词的自动字幕、被拆碎的人工字幕合成完整句子再翻译，译文更通顺；按句末标点、静音间隔、原字幕边界断句，过长的句子优先在逗号处断开，缩写（Mr. / U.S.）不会误断。设置页「字幕分句」可改回字幕原有的分条。
   - **播放器里的「译」按钮**（控制栏右侧）：切换显示方式（双语 / 仅译文 / 关闭）和分句方式，并可把当前字幕下载为 SRT（原文 / 译文 / 双语，带进度、可取消；已翻译的句子直接复用，某一批翻译失败会停下并显示原因）。
 - **代理分流**：按规则（域名、GeoIP / Geosite）选择直连或代理，含 WebRTC 防泄露。
-- **仪表盘按钮栏**（弹出菜单第一页）：检测（发现 RSS、记录加载失败的域名；高亮表示正在记录，再点一次停止）、翻译当前页、保存到 Linkding、当前网站深色开关、解除右键 / 选择限制。
+- **仪表盘按钮栏**（弹出菜单第一页）：检测（发现 RSS、记录加载失败的域名；高亮表示正在记录，再点一次停止）、翻译当前页、收藏到 Linkding、当前网站深色开关、解除右键 / 选择限制。
+- **扫码（本机识别二维码）**：用 ZXing（WASM）在本机识别，图片不会上传到任何地方。
+  - **图片右键菜单**：在图片上点右键 →「复制二维码内容」，一张图里有多个二维码时分行复制，结果在页面顶部提示。能读到像素的图片直接识别；跨域图片读不到像素时，改为截取可见区域再按图片位置裁剪识别。设置页「扫码功能」可关闭；开启时图片上的右键菜单不再显示「翻译此页」（Chrome 在同时有两个顶层菜单项时会折叠成「极限扩展」子菜单）。
+  - **仪表盘「扫码」按钮**：识别当前页面可见区域里的所有二维码，点一项复制，网址可直接打开。
+  - **右键前预览**（默认关闭）：设置页登记的网站上，鼠标移到图片时提前识别，二维码内容直接显示在右键菜单里（网址点一下打开）。Chrome 在页面的 contextmenu 事件之前就画好了原生菜单，所以只能提前识别、预留隐藏的菜单行。
 - **闹钟提醒**：一次性或循环。
 
 ## 安装
@@ -58,6 +62,7 @@
   - **Linkding**：发给你填写的服务器。
   - **代理规则**：Geosite / GeoIP 数据默认从 GitHub（MetaCubeX/meta-rules-dat 等）或 jsDelivr 下载。
   - **RSS 检测**：向当前网站的常见订阅地址发请求。
+  - **扫码**：完全在本机识别，不联网。
 - 因为翻译、字幕、划词等功能要在任意网页上运行，扩展声明了对所有网站的访问权限（`host_permissions`）。
 
 ## 目录
@@ -70,12 +75,15 @@ shared/         各处共用：shared.js（常量、消息类型 XL_MSG、小工
                 yt-subtitle.js（YouTube 字幕的逐词解析、分句、SRT 生成，纯函数）、
                 tr-markup.js（整页翻译的行内标签占位：序列化、宽松解析、严格校验，纯函数）
 background/     Service Worker：background.js（菜单、消息路由表 ROUTES）、translate-service.js、tr-cache.js（译文缓存：内存 + IndexedDB，LRU）、
-                dark-registry.js、proxy.js、probe.js、alarm.js
+                dark-registry.js、proxy.js、probe.js、alarm.js、
+                qr.js（扫码服务：离屏文档、图片右键菜单、截图识别）、qr-preview.js（右键菜单里的二维码内容预览）、qr-sites.js（预览网站的脚本注册）
 content/        内容脚本：content.js（倍速、快捷键，每个页面都加载）、dark.js、translate.js（按需注入）、
                 youtube.js（字幕翻译、播放器按钮与 SRT 下载）、youtube-main.js（页面环境里的字幕桥：读播放器数据、取字幕轨）、
-                selbtn.js（划词翻译按钮，开关打开才挂事件）
+                selbtn.js（划词翻译按钮，开关打开才挂事件）、qr-pixels.js / qr-site.js（扫码：取图片像素、右键前预览，只注入登记的网站）
 popup/          弹出菜单：popup.html / popup.css，popup-core → bookmarks → ext → linkding → dark → keys →
                 proxy → alarm → popup（启动流程，最后加载）；panel.html 是侧边栏入口
+offscreen/      离屏文档 qr.html / qr.js：在这里跑 ZXing 识别（Service Worker 没有 canvas / 剪贴板）
+vendor/         第三方：ZXing WASM（见 vendor/README.md）
 options/        设置页：options.html / options.css / options.js / proxy-page.js
 pages/          新标签页、闹钟提示窗口
 tests/ tools/   单元测试和静态检查（开发用，不影响扩展）
@@ -97,6 +105,7 @@ npm run verify   # 两者都跑
 - 新增存储键先登记到 `shared/schema.js`（区域、是否备份），`npm run check` 会检查漏登记。
 - 弹出菜单的脚本是普通脚本，共用全局作用域：`popup-*.js` 里只定义函数，启动代码（会触发异步回调的）放在最后加载的 `popup.js`。
 - 内容脚本不能用 ES 模块，所以共用代码保持为带 `xl` 前缀的全局函数。
+- 扫码的识别只在离屏文档里做：后台通过 `XL_MSG.QR_OFFSCREEN` 发指令（只接受 data 图片），页面脚本和弹出菜单都走后台，不直接碰 WASM。升级 ZXing 见 `vendor/README.md`。
 - `shared/proxy-core.js` 里嵌入 PAC 脚本的几个函数特意写成 ES5（用 `var`），不要改成新语法。
 
 ## 许可证

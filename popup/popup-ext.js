@@ -48,17 +48,6 @@ function extEl(e) {
   return d;
 }
 
-// 英文（ASCII 开头）在前，中文及其他在后；各组内按名称排序
-function sortExts(arr) {
-  const ascii = (n) => /^[\x00-\x7F]/.test(n.trim());
-  return arr.sort((a, b) => {
-    const x = ascii(a.name);
-    const y = ascii(b.name);
-    if (x !== y) return x ? -1 : 1;
-    return a.name.localeCompare(b.name, x ? 'en' : 'zh', { sensitivity: 'base' });
-  });
-}
-
 function renderExts() {
   list.innerHTML = '';
   if (!extReady) return;

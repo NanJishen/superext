@@ -4,7 +4,8 @@
 //   · Linkding 快捷键：通过 API 保存当前页面，结果显示在图标角标上
 //   · 消息路由：文件末尾的 ROUTES 表
 //   · 其他模块（importScripts）：translate-service.js 翻译服务，dark-registry.js 深色网站注册，
-//     proxy.js 代理分流，probe.js 页面请求检测，alarm.js 闹钟
+//     proxy.js 代理分流，probe.js 页面请求检测，alarm.js 闹钟，
+//     qr.js / qr-preview.js / qr-sites.js 扫码服务（本机识别二维码）
 importScripts(
   '/shared/shared.js',
   '/shared/schema.js',
@@ -15,7 +16,10 @@ importScripts(
   '/background/alarm.js',
   '/background/tr-cache.js',
   '/background/translate-service.js',
-  '/background/dark-registry.js'
+  '/background/dark-registry.js',
+  '/background/qr.js',
+  '/background/qr-preview.js',
+  '/background/qr-sites.js'
 );
 
 const ENGINES = [
@@ -31,27 +35,32 @@ const PARENT = 'xl-search';
 const TRANSLATE = 'xl-translate';
 const TRANSLATE_SEL = 'xl-translate-sel';
 
+// 重建全部右键菜单（先清空再建，避免重复）。预览二维码用的隐藏行（qrCreateMenus）必须最先建好
+function buildMenus() {
+  qrCreateMenus();
+  chrome.contextMenus.create({ id: PARENT, title: '快捷搜索', contexts: ['selection'] });
+  for (const e of ENGINES) {
+    chrome.contextMenus.create({ id: e.id, parentId: PARENT, title: e.title, contexts: ['selection'] });
+    // 「翻译」放在必应之后：和搜索引擎并列，点击后在选区旁显示译文
+    if (e.id === 'bing') {
+      chrome.contextMenus.create({ id: TRANSLATE_SEL, parentId: PARENT, title: '翻译', contexts: ['selection'] });
+    }
+  }
+  chrome.contextMenus.create({
+    id: TRANSLATE,
+    title: '翻译此页',
+    // 不含 selection / editable：框选文字时只出现「快捷搜索」，没有选中文字时才出现「翻译此页」
+    contexts: ['page', 'frame', 'link', 'image', 'video', 'audio'],
+  });
+}
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
-
   // 菜单会在浏览器重启后保留，所以安装/更新时先清空再重建，避免重复
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: PARENT, title: '快捷搜索', contexts: ['selection'] });
-    for (const e of ENGINES) {
-      chrome.contextMenus.create({ id: e.id, parentId: PARENT, title: e.title, contexts: ['selection'] });
-      // 「翻译」放在必应之后：和搜索引擎并列，点击后在选区旁显示译文
-      if (e.id === 'bing') {
-        chrome.contextMenus.create({ id: TRANSLATE_SEL, parentId: PARENT, title: '翻译', contexts: ['selection'] });
-      }
-    }
-    chrome.contextMenus.create({
-      id: TRANSLATE,
-      title: '翻译此页',
-      // 不含 selection / editable：框选文字时只出现「快捷搜索」，没有选中文字时才出现「翻译此页」
-      contexts: ['page', 'frame', 'link', 'image', 'video', 'audio'],
-    });
-  });
+  chrome.contextMenus.removeAll(buildMenus);
 });
+// 解压加载的扩展可能在浏览器关闭期间被更新（不会触发 onInstalled）：启动时发现菜单缺了就整体重建
+chrome.runtime.onStartup.addListener(() => qrCheckMenus(() => chrome.contextMenus.removeAll(buildMenus)));
 
 // 网页翻译脚本 translate.js 不再常驻所有页面：第一次触发时才注入（脚本自带防重复注入），再发送指令。
 // frameId 为空 = 注入并通知该标签页的所有框架；否则只处理指定框架。注入失败（如 chrome:// 页面）时直接忽略
@@ -132,9 +141,16 @@ const fromOwnPage = (sender) => (sender.url || '').startsWith(chrome.runtime.get
 // 消息路由：类型 → { own: 只接受扩展自己的页面, run(msg, sender): 返回 Promise 则作为异步响应, fail(e): 失败时的响应 }
 const ROUTES = {
   [XL_MSG.LINKDING]: { run: (m, s) => void saveToLinkding(s.tab).catch(() => {}) },
-  // 右键前页面报告是否有框选文字：有选区时隐藏「翻译此页」。
-  // 否则选区含链接时（同时命中 selection 和 link）Chrome 会因为有两个顶层菜单项而折叠成「极限扩展」子菜单
-  [XL_MSG.CTX]: { run: (m) => void chrome.contextMenus.update(TRANSLATE, { visible: !m.sel }).catch(() => {}) },
+  // 右键前页面报告是否有框选文字、右键点的是不是图片：有选区时隐藏「翻译此页」；
+  // 点在图片上且开着「复制二维码内容」时也隐藏（图片上改为二维码菜单）。
+  // 否则同时有两个顶层菜单项时（选区含链接：selection + link；图片：翻译此页 + 复制二维码内容），Chrome 会折叠成「极限扩展」子菜单
+  [XL_MSG.CTX]: {
+    run: async (m) => {
+      if (m.img === true && !m.sel) await qrReady; // 要用二维码总开关的最新值（后台刚被唤醒时可能还没读完）
+      const hide = !!m.sel || (m.img === true && qrCfg.menu);
+      await Promise.resolve(chrome.contextMenus.update(TRANSLATE, { visible: !hide })).catch(() => {});
+    },
+  },
   // 快捷键由 content.js 在有焦点的框架里检测；这里按需注入 translate.js 并广播给所有框架，由鼠标所在的框架来翻译段落
   [XL_MSG.HOTKEY]: { run: (m, s) => void (s.tab && sendTranslate(s.tab.id, { type: XL_MSG.TRANSLATE_PARA })) },
 
@@ -174,6 +190,11 @@ const ROUTES = {
   [XL_MSG.ALARM_SNOOZE]: { own: true, run: (m) => alMessage(m) },
   [XL_MSG.ALARM_EDIT]: { own: true, run: (m) => alMessage(m) },
   [XL_MSG.ALARM_SWITCH]: { own: true, run: (m) => alMessage(m) },
+
+  // 扫码服务（qr.js）：弹出菜单识别当前页；网页脚本（只在登记的网站上有）请求识别 / 登记右键预览
+  [XL_MSG.QR_SCAN_TAB]: { own: true, run: (m) => qrScanTab(m.tabId).then((values) => ({ ok: true, values })), fail: (e) => ({ ok: false, error: e.message }) },
+  [XL_MSG.QR_DECODE]: { run: (m, s) => qrSiteDecode(m, s), fail: () => null },
+  [XL_MSG.QR_LABEL]: { run: (m, s) => qrpPublish(s, m.src, m.values).then(() => null), fail: () => null },
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

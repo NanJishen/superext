@@ -1,19 +1,12 @@
 // 深色网站（后台，由 background.js 通过 importScripts 加载）
 /* ---------- 深色网站：按列表动态注册 dark.js，只在这些网站注入（不再所有页面都加载） ---------- */
 const DK_ID = 'xl-dark';
-const dkPatterns = (list) => {
-  const out = [];
-  for (const d of Array.isArray(list) ? list : []) {
-    if (typeof d === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i.test(d)) out.push(`*://${d}/*`, `*://*.${d}/*`);
-  }
-  return out;
-};
 let dkQueue = Promise.resolve();
 const dkSync = () => (dkQueue = dkQueue.then(dkDo).catch(() => {})); // 串行执行，避免连续修改时互相覆盖
 
 async function dkDo() {
   const { darkSites } = await chrome.storage.sync.get('darkSites');
-  const matches = dkPatterns(darkSites);
+  const matches = xlHostPatterns(darkSites);
   const cur = (await chrome.scripting.getRegisteredContentScripts({ ids: [DK_ID] }).catch(() => []))[0];
   if (!matches.length) {
     if (cur) await chrome.scripting.unregisterContentScripts({ ids: [DK_ID] });

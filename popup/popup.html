@@ -59,9 +59,11 @@
   <div class="pxin"><input id="px-host" autocomplete="off" spellcheck="false" placeholder="测试域名命中哪条规则（可加空格再写 IP）"><span id="px-tag"></span></div>
   <div id="px-res"></div>
   <div id="pb">
-    <div class="pbh"><span class="pbb"><button type="button" class="chip" id="pb-go" aria-pressed="false" title="检测当前页的 RSS 订阅并记录加载失败的域名；再点一次停止">检测</button><button type="button" class="chip" id="pb-translate" title="翻译当前页；再点一次恢复原文">翻译</button><button type="button" class="chip" id="ld" title="保存当前页面到 Linkding">保存</button><button type="button" class="chip" id="dk" title="为当前网站启用 / 关闭深色样式">深色</button><button type="button" class="chip" id="pb-unlock">解右键</button><button type="button" class="chip" id="pb-copy" hidden>复制域名</button></span></div>
+    <div class="pbh"><span class="pbb"><button type="button" class="chip" id="pb-go" aria-pressed="false" title="检测当前页的 RSS 订阅并记录加载失败的域名；再点一次停止">检测</button><button type="button" class="chip" id="pb-translate" title="翻译当前页；再点一次恢复原文">翻译</button><button type="button" class="chip" id="ld" title="收藏当前页面到 Linkding">收藏</button><button type="button" class="chip" id="dk" title="为当前网站启用 / 关闭深色样式">深色</button><button type="button" class="chip" id="pb-qr" title="识别当前页面可见区域里的二维码（在本机识别，不上传图片）">扫码</button><button type="button" class="chip" id="pb-unlock">解右键</button><button type="button" class="chip" id="pb-copy" hidden>复制域名</button></span></div>
     <div id="pb-rs" role="status"></div>
     <div id="pb-rl"></div>
+    <div id="pb-qs" role="status"></div>
+    <div id="pb-ql"></div>
     <div id="pb-sum" role="status"></div>
     <div id="pb-list"></div>
     <div id="pb-note"></div>
@@ -100,6 +102,7 @@
 <script src="popup-keys.js"></script>
 <script src="popup-proxy.js"></script>
 <script src="popup-alarm.js"></script>
+<script src="popup-qr.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

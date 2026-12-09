@@ -11,7 +11,7 @@ const names = [
   'xlParseServers', 'xlParseRules', 'xlParseGeoList', 'xlProxyFixed', 'xlProxyCompile', 'xlNormHost',
   'xlProxyLookup', 'xlProxyOrigins', 'xlGeoUrl', 'xlGeoSources', 'XL_PROXY_SOURCES', 'XL_PROXY_DEFAULT',
   'XL_MSG', 'XL_SCHEMA', 'xlStoreKeys', 'xlTrCfg', 'XL_TR_KEYS', 'XL_TR_STYLES', 'xlTrCss', 'xlTranslateCfg', 'XL_TR_SERVICES', 'xlTrServices', 'XL_TRANSLATE', 'xlAiCfg', 'xlYtStyle', 'xlYtBg', 'xlBiLang', 'xlIsTargetText', 'xlLangBase', 'xlRtcChoice', 'xlTrSites', 'xlHostIn', 'xlTrAutoDecide', 'xlMkEscape', 'xlMkUnescape', 'xlMkStrip', 'xlMkBuild', 'xlMkParse', 'xlMkResolve', 'xlDecode', 'xlClock',
-  'xlYtParseJson3', 'xlYtSegment', 'xlYtHasPunct', 'xlYtJoin', 'xlYtLinger', 'xlYtPopPos', 'xlYtPickTrack', 'xlYtSourceOptions', 'xlYtTrackKey', 'XL_YTPOLICY', 'xlYtCueAt', 'xlYtFontScale', 'xlYtClampPct', 'xlYtPos', 'XL_YTPOS', 'xlYtSrtTime', 'xlYtBuildSrt', 'xlYtFileName', 'xlUtf8Len',
+  'xlYtParseJson3', 'xlYtSegment', 'xlYtHasPunct', 'xlYtJoin', 'xlYtLinger', 'xlYtPopPos', 'xlYtPickTrack', 'xlYtSourceOptions', 'xlYtTrackKey', 'XL_YTPOLICY', 'xlYtCueAt', 'xlYtFontScale', 'xlYtClampPct', 'xlYtPos', 'XL_YTPOS', 'xlYtSrtTime', 'xlYtBuildSrt', 'xlYtFileName', 'xlUtf8Len', 'xlQrCfg', 'xlQrWebUrl', 'xlHostList', 'xlHostPatterns', 'sortExts',
 ];
 
 module.exports = new Function(`${src}\nreturn { ${names.join(', ')} };`)();
